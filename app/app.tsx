@@ -934,6 +934,7 @@ export function WorldSelector(props: WorldSelectorProps): JSX.SpecificElement<"d
         } else if (endSegment) return <span>&lt; {endSegment}</span>;
         return <span style="color: red;">null</span>;
     }
+    // TODO (Important): Make a single world context menu, that is shared between all the worlds in the list, to improve performance and fix the bug where the context menu can go offscreen.
     function RenderWorlds(): JSX.SpecificElement<"div">[] {
         return data
             .filter((world: MinecraftWorldDisplayDetails): boolean => !world.hidden === !props.hiddenMode)

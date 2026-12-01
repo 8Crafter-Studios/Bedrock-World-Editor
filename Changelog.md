@@ -8,6 +8,7 @@
 
 ## Additions
 
+-   Added paths to the world folder locations for LeviLauncher on macOS (when using MetalSharp Wine or an isolated instance).
 -   Added the "NBT..." submenu to the "Export As..." submenu of the context menu of sub-tabs, this submenu allows for exporting the data in the chosen NBT format.
 -   Added a check to ensure no files are locked before deleting the existing files from the world when saving the world.
 -   Added 2 new save modes: semi-unsafe mode and extra unsafe mode

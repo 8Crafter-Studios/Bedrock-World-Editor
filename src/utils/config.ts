@@ -248,6 +248,21 @@ namespace exports {
                 "%localappdata%/LeviLauncher/Instances/*/Minecraft Bedrock Preview/Users/*/games/com.mojang",
                 "%localappdata%/LeviLauncher/Instances/*/Minecraft Bedrock/games/com.mojang",
                 "%localappdata%/LeviLauncher/Instances/*/Minecraft Bedrock Preview/games/com.mojang",
+                // LeviLauncher (macOS)
+                "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock/Users/*/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock Preview/Users/*/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock Preview/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock/Users/*/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock Preview/Users/*/games/com.mojang",
+                "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock Preview/games/com.mojang",
+                // LeviLauncher Misconfigured (macOS) (early versions of LeviLauncher for macOS had the in-launcher content manager misconfigured to use these paths for non-isolated instances)
+                // REVIEW: Decide whether to include these or not (make sure to add them to the config version updater if it is decided to add them).
+                // "Home/Library/Application Support/Minecraft Bedrock/Users/*/games/com.mojang",
+                // "Home/Library/Application Support/Minecraft Bedrock/games/com.mojang",
+                // "Home/Library/Application Support/Minecraft Bedrock Preview/Users/*/games/com.mojang",
+                // "Home/Library/Application Support/Minecraft Bedrock Preview/games/com.mojang",
                 // PlayCover (macOS)
                 "Home/Library/Containers/com.mojang.minecraftpe/Data/Documents/games/com.mojang",
                 "Home/Library/Containers/com.mojang.minecraftpreview/Data/Documents/games/com.mojang",
@@ -779,6 +794,23 @@ namespace exports {
                     }
                     if (currentExtraMinecraftDataFolders.length !== originalLength) this.extraMinecraftDataFolders = currentExtraMinecraftDataFolders;
                 }
+            }
+            if (semver.compareBuild(currentConfigVersion, "1.0.0-beta.44+BUILD.2") < 0) {
+                const currentMinecraftDataFolders: string[] = this.minecraftDataFolders;
+                const originalLength: number = currentMinecraftDataFolders.length;
+                for (const path of [
+                    "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock/Users/*/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock Preview/Users/*/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Runtimes/MetalSharp/prefix/drive_c/users/*/AppData/Roaming/Minecraft Bedrock Preview/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock/Users/*/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock Preview/Users/*/games/com.mojang",
+                    "Home/Library/Application Support/LeviLauncher/Instances/*/Minecraft Bedrock Preview/games/com.mojang",
+                ]) {
+                    if (!currentMinecraftDataFolders.includes(path)) currentMinecraftDataFolders.push(path);
+                }
+                if (currentMinecraftDataFolders.length !== originalLength) this.minecraftDataFolders = currentMinecraftDataFolders;
             }
             // TODO: Uncomment this at add the correct version number when grouped search mode for the raw players tab mode is implemented.
             // if (semver.satisfies(currentConfigVersion, "< 1.0.0-beta.?", { includePrerelease: true })) {
