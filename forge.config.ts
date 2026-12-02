@@ -16,7 +16,7 @@ import type { ConfigEnv } from "vite";
 
 if (existsSync(path.join(__dirname, ".env"))) loadEnvFile(path.join(__dirname, ".env"));
 
-const osxSigningEnabled = !!(process.env.APPLE_TEAM_ID && process.env.APPLE_ID && process.env.APPLE_ID_APP_SPECIFIC_PASSWORD);
+const osxSigningEnabled = !!(process.env.APPLE_SIGNING_IDENTITY && process.env.APPLE_TEAM_ID && process.env.APPLE_ID && process.env.APPLE_ID_APP_SPECIFIC_PASSWORD);
 
 const config: ForgeConfig = {
     packagerConfig: {
@@ -37,7 +37,7 @@ const config: ForgeConfig = {
         osxSign:
             osxSigningEnabled ?
                 {
-                    identity: "Developer ID Application: Alexander Zahn (3FUJBBPY76)",
+                    identity: process.env.APPLE_SIGNING_IDENTITY,
                 }
             :   undefined!,
         osxNotarize: /* osxSigningEnabled ?
