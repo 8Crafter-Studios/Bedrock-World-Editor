@@ -1,9 +1,7 @@
 # 8Crafter's Bedrock World Editor
 
 > [!IMPORTANT]
-> Due to an ongoing Apple Developer account transfer, macOS updates are paused until the end of November.
->
-> Once macOS starts receiving updates again, the built-in auto-updater in versions of the app prior to v1.0.0-beta.42 will stop working on macOS and you will need to download the update manually from GitHub for automatic updates to work again.
+> Due to an Apple Developer account transfer, on macOS the built-in auto-updater in versions of the app prior to v1.0.0-beta.42 has stopped working and you will need to download v1.0.0-beta.44 or later manually from GitHub for automatic updates to work again.
 
 An NBT and LevelDB editor for Minecraft Bedrock Edition.
 
