@@ -46,6 +46,10 @@ If you have an add-on that saves players' names, and you want it to be supported
 
 This is a list of add-ons that the Bedrock World Editor has integrations with.-->
 
+## Video
+
+[![Bedrock World Editor showcase video](https://img.youtube.com/vi/c3x2mJeebRM/0.jpg)](https://www.youtube.com/watch?v=c3x2mJeebRM)
+
 ## Building Locally
 
 If you want to build the app locally, do the following:
