@@ -25,6 +25,7 @@
 
 ## Fixes
 
+-   Fixed a bug where a TODO comment was visible at the top of the context menu for tabs.
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
 -   Nodes in the Node editor now have a background color defined for hovering over a selected node while in light mode.
 

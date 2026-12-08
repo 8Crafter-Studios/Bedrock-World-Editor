@@ -508,8 +508,7 @@ export default function TabBar(): JSX.Element {
                     onClick={(event: TargetedMouseEvent<HTMLElement>): void => (event.preventDefault(), void event.stopPropagation())} // Prevent parent element from receiving click events.
                     onClose={(): void => void tabContextMenu_setOpen(false)}
                 >
-                    // TODO (Important): When the user holds shift (or maybe ctrl or alt) while right-clicking, this should always show save options, and show
-                    additional debug options.
+                    {/* TODO (Important): When the user holds shift (or maybe ctrl or alt) while right-clicking, this should always show save options, and show additional debug options. */}
                     <MenuItem
                         onClick={async (): Promise<void> => {
                             if (props.tab.isModified()) {
