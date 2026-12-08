@@ -5,6 +5,8 @@
 
 An NBT and LevelDB editor for Minecraft Bedrock Edition.
 
+Not sure which release file to download? Use the [Quick Downloads selector](https://wiki.8crafter.com/bwe/general/downloading#quick-downloads) on the wiki to automatically match your operating system and architecture.
+
 This app is still in beta, so please report any issues you find [here](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues).
 
 For support you can [email 8Crafter](mailto:8crafteryt@gmail.com) or ask for help on one of the Discord servers listed below.
