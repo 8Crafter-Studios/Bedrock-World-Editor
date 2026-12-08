@@ -364,6 +364,7 @@ namespace exports {
             asyncModeEntryThreshold: 2_500,
             asyncModeTotalKeyCountThreshold: 5_000_000,
             noLookupEntityDimensionDigestKeyThreshold: 100_000,
+            nodeEditorValueOutOfBoundsAction: "clamp",
             disableFrameRateLimit: false,
             showNativeFpsCounter: false,
             enablePerfGraphs: false,
@@ -1557,6 +1558,25 @@ namespace exports {
         }
         public set noLookupEntityDimensionDigestKeyThreshold(value: number | undefined) {
             this.saveChanges({ noLookupEntityDimensionDigestKeyThreshold: value ?? Config.defaults.noLookupEntityDimensionDigestKeyThreshold });
+        }
+        /**
+         * What to do when an out-of-bounds value is entered in the Node editor.
+         *
+         * - `"discard_bits_auto"`: Discards higher bits, if the value is negative it will discard bits as if it was a signed integer, if it is positive it will discard bits as if it was an unsigned integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become 128.
+         * - `"discard_bits_signed"`: Discards higher bits, will discard bits as if it was a signed integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become -128.
+         * - `"clamp"`: Clamp the value to the closest bound. ex. for a byte, -129 would become -128 and 384 would become 255.
+         * - `"error"`: Treats it like an error and does not allow the input, like how it responds to entering NaN into a byte's value.
+         * - `"ignore_with_warn"`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
+         * - `"ignore"`: Ignores the issue and lets you enter the value anyways.
+         *
+         * @default "clamp"
+         */
+        // TEMP: When the warning messages in the Node editor are implemented, remove the "(in the future)" text above.
+        public get nodeEditorValueOutOfBoundsAction(): ConfigConstants.NodeEditorValueOutOfBoundsAction {
+            return this.getConfigData().nodeEditorValueOutOfBoundsAction ?? Config.defaults.nodeEditorValueOutOfBoundsAction;
+        }
+        public set nodeEditorValueOutOfBoundsAction(value: ConfigConstants.NodeEditorValueOutOfBoundsAction | undefined) {
+            this.saveChanges({ nodeEditorValueOutOfBoundsAction: value ?? Config.defaults.nodeEditorValueOutOfBoundsAction });
         }
         /**
          * Whether or not to show the native FPS counter.
@@ -3536,6 +3556,7 @@ namespace exports {
             "wild-update": "Wild Update",
             "windows-10-edition-beta": "Windows 10 Edition Beta",
         };
+        export type NodeEditorValueOutOfBoundsAction = "discard_bits_auto" | "discard_bits_signed" | "clamp" | "error" | "ignore_with_warn" | "ignore";
         export namespace views {
             export namespace Players {
                 export const columnIDToDisplayName = {

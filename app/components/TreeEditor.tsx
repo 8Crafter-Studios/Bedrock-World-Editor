@@ -28,6 +28,8 @@ interface TreeEditorDataStorageObjectBase {
         expansionData?: TreeEditorDataStorageObjectExpansionData;
         selectionData?: TreeEditorDataStorageObjectSelectionData;
         currentListChildInCreationMode?: string[];
+        textBoxErrorStatesUponRerender_name?: Map<string, "treeEditorTextBoxError_duplicatePropertyName" | "criticalInternalError" | "error" | "warning">;
+        textBoxErrorStatesUponRerender_value?: Map<string, "treeEditorTextBoxError_duplicatePropertyName" | "criticalInternalError" | "error" | "warning">;
     };
 }
 
@@ -179,6 +181,8 @@ export default class TreeEditor extends React.Component<
         this.setState(props.dataStorageObject as Extract<TreeEditorDataStorageObject, { dataType: TreeEditorSupportedDataType }>);
     }
     public render(): ComponentChildren {
+        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_name ??= new Map();
+        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
         const editorIsReadonly: boolean = this.props.readonly ?? false;
         const outerContainerElementRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
         const containerRef: RefObject<HTMLDivElement> = useRef(null);
@@ -2027,7 +2031,7 @@ export default class TreeEditor extends React.Component<
                     }
                 }
                 let changeEventTriggered: boolean = false;
-                function onNodeNameChange(_event: Event): void {
+                const onNodeNameChange = (_event: Event): void => {
                     changeEventTriggered = true;
                     if (!nameTextBoxRef.current) return;
                     clearTextDisplayErrorStates();
@@ -2109,8 +2113,8 @@ export default class TreeEditor extends React.Component<
                         });
                     }
                     // console.log(6);
-                }
-                function onNodeValueChange(_event: Event): void {
+                };
+                const onNodeValueChange = (_event: Event): void => {
                     changeEventTriggered = true;
                     if (!valueTextBoxRef.current) return;
                     clearTextDisplayErrorStates();
@@ -2200,7 +2204,9 @@ export default class TreeEditor extends React.Component<
                                 return;
                             }
                             break;
-                        case "number":
+                        case "number": {
+                            const isIntType = type === "byte" || type === "short" || type === "int";
+                            const isFloatType = type === "float" || type === "double" || type === "number";
                             newValue =
                                 rawNewValue.toLowerCase() === "infinity" || rawNewValue.toLowerCase() === "+infinity" ? Infinity
                                 : rawNewValue.toLowerCase() === "-infinity" ? -Infinity
@@ -2211,31 +2217,374 @@ export default class TreeEditor extends React.Component<
                                 console.error("Invalid number input, result is NaN.");
                                 return;
                             }
-                            if (isNaN(newValue) && rawNewValue.toLowerCase() === "nan" && type !== "float" && type !== "double" && type !== "number") {
+                            if (isNaN(newValue) && rawNewValue.toLowerCase() === "nan" && !isFloatType) {
                                 setTextDisplayErrorState(valueTextDisplayRef, "error");
                                 // TODO: Add a popup warning that they entered invalid input.
                                 console.error(`Invalid number input, NaN is not supported for type ${type}.`);
                                 return;
                             }
-                            if (newValue === Infinity && type !== "float" && type !== "double" && type !== "number") {
+                            if (newValue === Infinity && !isFloatType) {
                                 setTextDisplayErrorState(valueTextDisplayRef, "error");
                                 // TODO: Add a popup warning that they entered invalid input.
                                 console.error(`Invalid number input, Infinity is not supported for type ${type}.`);
                                 return;
                             }
-                            if (newValue === -Infinity && type !== "float" && type !== "double" && type !== "number") {
+                            if (newValue === -Infinity && !isFloatType) {
                                 setTextDisplayErrorState(valueTextDisplayRef, "error");
                                 // TODO: Add a popup warning that they entered invalid input.
                                 console.error(`Invalid number input, -Infinity is not supported for type ${type}.`);
                                 return;
                             }
+                            if (!Number.isInteger(newValue) && isIntType) {
+                                setTextDisplayErrorState(valueTextDisplayRef, "error");
+                                // TODO: Add a popup warning that they entered invalid input.
+                                console.error(`Invalid number input, ${newValue} is not an integer and is therefore not supported for type ${type}.`);
+                                return;
+                            }
+                            if (type === "float") {
+                                // Converts it to a 32-bit float so it displays the value that will actually be written to the NBT.
+                                newValue = Math.fround(newValue);
+                            }
+                            // Should be from the min signed value to the max unsigned value, and maybe in the future account for signedness options too.
+                            let validRange: [min: number, max: number] | null = null;
+                            switch (type) {
+                                case "byte":
+                                    validRange = [-(2 ** 7), 2 ** 8 - 1];
+                                    break;
+                                case "short":
+                                    validRange = [-(2 ** 15), 2 ** 16 - 1];
+                                    break;
+                                case "int":
+                                    validRange = [-(2 ** 31), 2 ** 32 - 1];
+                                    break;
+                                case "string":
+                                case "number":
+                                case "boolean":
+                                case "object":
+                                case "long":
+                                case "float":
+                                case "double":
+                                case "list":
+                                case "compound":
+                                case "byteArray":
+                                case "shortArray":
+                                case "intArray":
+                                case "longArray":
+                                case "end":
+                                default:
+                                    break;
+                            }
+                            if (validRange && config.nodeEditorValueOutOfBoundsAction !== "ignore") {
+                                // REVIEW: Figure out whether this should error and prevent the input, discard higher bits and show a warning or error, or clamp and show a warning or error.
+                                if (newValue < validRange[0]) {
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                        JSON.stringify(props.propertyPath),
+                                        "warning"
+                                    );
+                                    switch (config.nodeEditorValueOutOfBoundsAction) {
+                                        case "discard_bits_auto":
+                                        case "discard_bits_signed":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            if (isIntType) {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValue} is below the minimum value of ${validRange[0]} for signed values of type ${type}, discarding higher bits as signed integer.`
+                                                );
+                                                newValue = Number(BigInt.asIntN(Math.log2(Math.abs(validRange[0])) + 1, BigInt(newValue)));
+                                            } else {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValue} is below the minimum value of ${validRange[0]} for values of type ${type}, clamping.`
+                                                );
+                                                newValue = validRange[0];
+                                            }
+                                            break;
+                                        case "clamp":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            // TODO: Add a popup warning that they entered invalid input.
+                                            console.warn(
+                                                `Invalid number input, ${newValue} is below the minimum value of ${validRange[0]} for ${isIntType ? "signed " : ""}values of type ${type}, clamping.`
+                                            );
+                                            newValue = validRange[0];
+                                            break;
+                                        case "error":
+                                            setTextDisplayErrorState(valueTextDisplayRef, "error");
+                                            // TODO: Add a popup warning that they entered invalid input.
+                                            console.error(
+                                                `Invalid number input, ${newValue} is below the minimum value of ${validRange[0]} for ${isIntType ? "signed " : ""}values of type ${type}.`
+                                            );
+                                            return;
+                                        case "ignore_with_warn":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            // TODO: Add a popup warning that they entered invalid input (then update the description of the config.nodeEditorValueOutOfBoundsAction option, and update that description in settings too.
+                                            console.warn(
+                                                `Invalid number input, ${newValue} is below the minimum value of ${validRange[0]} for ${isIntType ? "signed " : ""}values of type ${type}.`
+                                            );
+                                            break;
+                                        default:
+                                            console.error(
+                                                "Missing handling for Node editor value out of bounds action:",
+                                                config.nodeEditorValueOutOfBoundsAction
+                                            );
+                                    }
+                                }
+                                if (newValue > validRange[1]) {
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                        JSON.stringify(props.propertyPath),
+                                        "warning"
+                                    );
+                                    switch (config.nodeEditorValueOutOfBoundsAction) {
+                                        case "discard_bits_auto":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            if (isIntType) {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}, discarding higher bits as unsigned integer.`
+                                                );
+                                                newValue = Number(BigInt.asUintN(Math.log2(validRange[1] + 1), BigInt(newValue)));
+                                            } else {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    // REVIEW: Determine if this should specify that it is unsigned.
+                                                    `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for values of type ${type}, clamping.`
+                                                );
+                                                newValue = validRange[1];
+                                            }
+                                            break;
+                                        case "discard_bits_signed":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            if (isIntType) {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}, discarding higher bits as signed integer.`
+                                                );
+                                                newValue = Number(BigInt.asIntN(Math.log2(validRange[1] + 1), BigInt(newValue)));
+                                            } else {
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    // REVIEW: Determine if this should specify that it is unsigned.
+                                                    `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for values of type ${type}, clamping.`
+                                                );
+                                                newValue = validRange[1];
+                                            }
+                                            break;
+                                        case "clamp":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            // TODO: Add a popup warning that they entered invalid input.
+                                            console.warn(
+                                                // REVIEW: Determine if this should specify that it is unsigned.
+                                                `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for ${isIntType ? "unsigned " : ""}values of type ${type}, clamping.`
+                                            );
+                                            newValue = validRange[1];
+                                            break;
+                                        case "error":
+                                            setTextDisplayErrorState(valueTextDisplayRef, "error");
+                                            // TODO: Add a popup warning that they entered invalid input.
+                                            console.error(
+                                                `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for ${isIntType ? "unsigned " : ""}values of type ${type}.`
+                                            );
+                                            return;
+                                        case "ignore_with_warn":
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                            this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                JSON.stringify(props.propertyPath),
+                                                "warning"
+                                            );
+                                            // TODO: Add a popup warning that they entered invalid input (then update the description of the config.nodeEditorValueOutOfBoundsAction option, and update that description in settings too.
+                                            console.warn(
+                                                `Invalid number input, ${newValue} is above the maximum value of ${validRange[1]} for ${isIntType ? "unsigned " : ""}values of type ${type}.`
+                                            );
+                                            break;
+                                        default:
+                                            console.error(
+                                                "Missing handling for Node editor value out of bounds action:",
+                                                config.nodeEditorValueOutOfBoundsAction
+                                            );
+                                    }
+                                }
+                            }
+                            if (Object.is(newValue, -0) && !isFloatType) {
+                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(JSON.stringify(props.propertyPath), "warning");
+                                // TODO: Add a popup warning that they entered invalid input.
+                                console.warn(`Invalid number input, -0 is not supported for type ${type}, setting to 0 instead.`);
+                                newValue = 0;
+                            }
                             break;
+                        }
                         case "boolean":
                             newValue = rawNewValue.toLowerCase() === "true";
                             break;
                         case "longInArrayForm":
                             try {
+                                // Should be from the min signed value to the max unsigned value, and maybe in the future account for signedness options too.
+                                const validRange: [min: bigint, max: bigint] = [-(2n ** 63n), 2n ** 64n - 1n];
                                 newValue = toLongParts(BigInt(rawNewValue));
+                                if (validRange && config.nodeEditorValueOutOfBoundsAction !== "ignore") {
+                                    const newValueAsBigint: bigint = toLong(newValue);
+                                    // REVIEW: Figure out whether this should error and prevent the input, discard higher bits and show a warning or error, or clamp and show a warning or error.
+                                    if (newValueAsBigint < validRange[0]) {
+                                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                            JSON.stringify(props.propertyPath),
+                                            "warning"
+                                        );
+                                        switch (config.nodeEditorValueOutOfBoundsAction) {
+                                            case "discard_bits_auto":
+                                            case "discard_bits_signed":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is below the minimum value of ${validRange[0]} for signed values of type ${type}, discarding higher bits as signed integer.`
+                                                );
+                                                newValue = toLongParts(BigInt.asIntN(64, newValueAsBigint));
+                                                break;
+                                            case "clamp":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is below the minimum value of ${validRange[0]} for signed values of type ${type}, clamping.`
+                                                );
+                                                newValue = toLongParts(validRange[0]);
+                                                break;
+                                            case "error":
+                                                setTextDisplayErrorState(valueTextDisplayRef, "error");
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.error(
+                                                    `Invalid number input, ${newValueAsBigint} is below the minimum value of ${validRange[0]} for signed values of type ${type}.`
+                                                );
+                                                return;
+                                            case "ignore_with_warn":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input (then update the description of the config.nodeEditorValueOutOfBoundsAction option, and update that description in settings too.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is below the minimum value of ${validRange[0]} for signed values of type ${type}.`
+                                                );
+                                                break;
+                                            default:
+                                                console.error(
+                                                    "Missing handling for Node editor value out of bounds action:",
+                                                    config.nodeEditorValueOutOfBoundsAction
+                                                );
+                                        }
+                                    }
+                                    if (newValueAsBigint > validRange[1]) {
+                                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                            JSON.stringify(props.propertyPath),
+                                            "warning"
+                                        );
+                                        switch (config.nodeEditorValueOutOfBoundsAction) {
+                                            case "discard_bits_auto":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}, discarding higher bits as unsigned integer.`
+                                                );
+                                                newValue = toLongParts(BigInt.asUintN(64, newValueAsBigint));
+                                                break;
+                                            case "discard_bits_signed":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}, discarding higher bits as signed integer.`
+                                                );
+                                                newValue = toLongParts(BigInt.asIntN(64, newValueAsBigint));
+                                                break;
+                                            case "clamp":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.warn(
+                                                    // REVIEW: Determine if this should specify that it is unsigned.
+                                                    `Invalid number input, ${newValueAsBigint} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}, clamping.`
+                                                );
+                                                newValue = toLongParts(validRange[1]);
+                                                break;
+                                            case "error":
+                                                setTextDisplayErrorState(valueTextDisplayRef, "error");
+                                                // TODO: Add a popup warning that they entered invalid input.
+                                                console.error(
+                                                    `Invalid number input, ${newValueAsBigint} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}.`
+                                                );
+                                                return;
+                                            case "ignore_with_warn":
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                                this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                                    JSON.stringify(props.propertyPath),
+                                                    "warning"
+                                                );
+                                                // TODO: Add a popup warning that they entered invalid input (then update the description of the config.nodeEditorValueOutOfBoundsAction option, and update that description in settings too.
+                                                console.warn(
+                                                    `Invalid number input, ${newValueAsBigint} is above the maximum value of ${validRange[1]} for unsigned values of type ${type}.`
+                                                );
+                                                break;
+                                            default:
+                                                console.error(
+                                                    "Missing handling for Node editor value out of bounds action:",
+                                                    config.nodeEditorValueOutOfBoundsAction
+                                                );
+                                        }
+                                    }
+                                }
+                                if (newValue[0] === 0 && newValue[1] === 0 && Object.is(Number(rawNewValue), -0)) {
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value ??= new Map();
+                                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.set(
+                                        JSON.stringify(props.propertyPath),
+                                        "warning"
+                                    );
+                                    // TODO: Add a popup warning that they entered invalid input.
+                                    console.warn(`Invalid number input, -0 is not supported for type ${type}, setting to 0 instead.`);
+                                }
                             } catch (e) {
                                 setTextDisplayErrorState(valueTextDisplayRef, "error");
                                 // TODO: Add a popup warning that they entered invalid input.
@@ -2261,7 +2610,7 @@ export default class TreeEditor extends React.Component<
                         previousValue: rawPreviousValue, // FIXME: This is not correct.
                         newValue: rawNewValue, // FIXME: This is not correct.
                     });
-                }
+                };
                 function onDblClick(event: MouseEvent): void {
                     // console.log(57);
                     // console.log(
@@ -2365,6 +2714,26 @@ export default class TreeEditor extends React.Component<
                     valueTextBoxRef.current.dispatchEvent(new Event("input"));
                     valueTextBoxRef.current.classList.add("visible");
                     valueTextBoxRef.current.focus();
+                }
+                if (
+                    nameTextDisplayRef.current &&
+                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_name?.has(JSON.stringify(props.propertyPath))
+                ) {
+                    setTextDisplayErrorState(
+                        nameTextDisplayRef,
+                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_name.get(JSON.stringify(props.propertyPath))!
+                    );
+                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_name.delete(JSON.stringify(props.propertyPath));
+                }
+                if (
+                    valueTextDisplayRef.current &&
+                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value?.has(JSON.stringify(props.propertyPath))
+                ) {
+                    setTextDisplayErrorState(
+                        valueTextDisplayRef,
+                        this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.get(JSON.stringify(props.propertyPath))!
+                    );
+                    this.props.dataStorageObject.treeEditor.textBoxErrorStatesUponRerender_value.delete(JSON.stringify(props.propertyPath));
                 }
                 return (): void => {
                     if (!editorIsReadonly) {

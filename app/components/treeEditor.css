@@ -166,6 +166,7 @@
     height: 16px;
 }
 
+/* FIXME (Light Theme): This does not have enough contrast in light theme with the lighter Node background (maybe try using #FB0 instead of #FF0, *maybe* for dark theme too). */
 @keyframes flash-tree-editor-text-box-warning-outline-v1 {
     0% {
         outline: 2px solid transparent;

@@ -690,16 +690,69 @@ It loads data as needed and unloads it after, this makes the initial view load f
                         })}
                     />
                     <hr />
+                    <h2>Editors</h2>
+                    <h3 style={{ marginTop: 0 /* This is because there is a higher-level header directly above. */ }}>Node Editor</h3>
+                    {/* FIXME (UX): The hover info for this option is truncated. */}
+                    <label
+                        for="settings_advanced_nodeEditorValueOutOfBoundsAction"
+                        class="nsel ndrg"
+                        title='What to do when an out-of-bounds value is entered in the Node editor.
+
+- `"discard_bits_auto"`: Discards higher bits, if the value is negative it will discard bits as if it was a signed integer, if it is positive it will discard bits as if it was an unsigned integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become 128.
+- `"discard_bits_signed"`: Discards higher bits, will discard bits as if it was a signed integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become -128.
+- `"clamp"`: Clamp the value to the closest bound. ex. for a byte, -129 would become -128 and 384 would become 255.
+- `"error"`: Treats it like an error and does not allow the input, like how it responds to entering NaN into a byte&apos;s value.
+- `"ignore_with_warn"`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
+- `"ignore"`: Ignores the issue and lets you enter the value anyways.'
+                    >
+                        Out-of-Bounds Value Action
+                    </label>
+                    <select
+                        id="settings_advanced_nodeEditorValueOutOfBoundsAction"
+                        class="nsel ndrg"
+                        title='What to do when an out-of-bounds value is entered in the Node editor.
+
+- `"discard_bits_auto"`: Discards higher bits, if the value is negative it will discard bits as if it was a signed integer, if it is positive it will discard bits as if it was an unsigned integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become 128.
+- `"discard_bits_signed"`: Discards higher bits, will discard bits as if it was a signed integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become -128.
+- `"clamp"`: Clamp the value to the closest bound. ex. for a byte, -129 would become -128 and 384 would become 255.
+- `"error"`: Treats it like an error and does not allow the input, like how it responds to entering NaN into a byte&apos;s value.
+- `"ignore_with_warn"`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
+- `"ignore"`: Ignores the issue and lets you enter the value anyways.'
+                        // TEMP: When the warning messages in the Node editor are implemented, remove the "(in the future)" text above.
+                        onChange={(event: TargetedEvent<HTMLSelectElement, Event>): void => {
+                            config.nodeEditorValueOutOfBoundsAction = event.currentTarget.value as typeof config.nodeEditorValueOutOfBoundsAction;
+                        }}
+                    >
+                        <option value="discard_bits_auto" selected={config.nodeEditorValueOutOfBoundsAction === "discard_bits_auto"}>
+                            Discard Bits (Automatic Signedness)
+                        </option>
+                        <option value="discard_bits_signed" selected={config.nodeEditorValueOutOfBoundsAction === "discard_bits_signed"}>
+                            Discard Bits (Signed)
+                        </option>
+                        <option value="clamp" selected={config.nodeEditorValueOutOfBoundsAction === "clamp"}>
+                            Clamp (Default)
+                        </option>
+                        <option value="error" selected={config.nodeEditorValueOutOfBoundsAction === "error"}>
+                            Error
+                        </option>
+                        <option value="ignore_with_warn" selected={config.nodeEditorValueOutOfBoundsAction === "ignore_with_warn"}>
+                            Ignore With Warning
+                        </option>
+                        <option value="ignore" selected={config.nodeEditorValueOutOfBoundsAction === "ignore"}>
+                            Ignore
+                        </option>
+                    </select>
+                    <hr />
                     <h2>2D World Map</h2>
                     <label
-                        for="settings_general_showChunkDeletionWarnings"
+                        for="settings_advanced_showChunkDeletionWarnings"
                         class="nsel ndrg"
                         title={`Whether to show a warning prompt before deleting a chunk.
 
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].showChunkDeletionWarnings}`}
                     >
                         <input
-                            id="settings_general_showChunkDeletionWarnings"
+                            id="settings_advanced_showChunkDeletionWarnings"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].showChunkDeletionWarnings}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {
@@ -710,14 +763,14 @@ Default: ${config.constants.defaults.views.world.modeSettings["2D"].showChunkDel
                     </label>
                     {/* <br class="nsel ndrg" />
                     <label
-                        for="settings_general_Whether to modify the coordinates based on the nether scale when switching to/from the nether dimension."
+                        for="settings_advanced_Whether to modify the coordinates based on the nether scale when switching to/from the nether dimension."
                         class="nsel ndrg"
                         title={`Whether to modify the coordinates based on the nether scale when switching to/from the nether dimension.
 
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].applyNetherScaleToCoordinatesWhenSwitchingToOrFromNether}`}
                     >
                         <input
-                            id="settings_general_applyNetherScaleToCoordinatesWhenSwitchingToOrFromNether"
+                            id="settings_advanced_applyNetherScaleToCoordinatesWhenSwitchingToOrFromNether"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].applyNetherScaleToCoordinatesWhenSwitchingToOrFromNether}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {
@@ -728,7 +781,7 @@ Default: ${config.constants.defaults.views.world.modeSettings["2D"].applyNetherS
                     </label> */}
                     <br class="nsel ndrg" />
                     <label
-                        for="settings_general_checkCachedDBKeysForBiomeDataKeysIfAvailable"
+                        for="settings_advanced_checkCachedDBKeysForBiomeDataKeysIfAvailable"
                         class="nsel ndrg"
                         title={`If enabled, will cache a compiled a set of the biome data keys from the TabManagerTab.cachedDBKeys object mapped to hex strings, and it will check that for the biome data's DB keys instead of attempting to read them from the LevelDB.
 
@@ -737,7 +790,7 @@ Disabling this may slightly decrease memory usage but not by very much, and this
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].checkCachedDBKeysForBiomeDataKeysIfAvailable}`}
                     >
                         <input
-                            id="settings_general_checkCachedDBKeysForBiomeDataKeysIfAvailable"
+                            id="settings_advanced_checkCachedDBKeysForBiomeDataKeysIfAvailable"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].checkCachedDBKeysForBiomeDataKeysIfAvailable}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {
@@ -748,7 +801,7 @@ Default: ${config.constants.defaults.views.world.modeSettings["2D"].checkCachedD
                     </label>
                     <br class="nsel ndrg" />
                     <label
-                        for="settings_general_useData3DHeightmapForSurfaceBiomePosition"
+                        for="settings_advanced_useData3DHeightmapForSurfaceBiomePosition"
                         class="nsel ndrg"
                         title={`Whether to use the Data3D heightmap to find the position of the surface biome.
 
@@ -759,7 +812,7 @@ This is experimental.
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].useData3DHeightmapForSurfaceBiomePosition}`}
                     >
                         <input
-                            id="settings_general_useData3DHeightmapForSurfaceBiomePosition"
+                            id="settings_advanced_useData3DHeightmapForSurfaceBiomePosition"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].useData3DHeightmapForSurfaceBiomePosition}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {
@@ -770,14 +823,14 @@ Default: ${config.constants.defaults.views.world.modeSettings["2D"].useData3DHei
                     </label>
                     <br class="nsel ndrg" />
                     <label
-                        for="settings_general_useGrassTintColorInsteadOfBiomeColorForOldChunkFormats"
+                        for="settings_advanced_useGrassTintColorInsteadOfBiomeColorForOldChunkFormats"
                         class="nsel ndrg"
                         title={`Whether to use the grass tint color contained within old chunk formats like Data2DLegacy and LegacyTerrain instead of the biome color.
 
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].useGrassTintColorInsteadOfBiomeColorForOldChunkFormats}`}
                     >
                         <input
-                            id="settings_general_useGrassTintColorInsteadOfBiomeColorForOldChunkFormats"
+                            id="settings_advanced_useGrassTintColorInsteadOfBiomeColorForOldChunkFormats"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].useGrassTintColorInsteadOfBiomeColorForOldChunkFormats}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {
@@ -1108,7 +1161,7 @@ Higher numbers speed up deletion but cause more lag."
                     />
                     <br class="nsel ndrg" />
                     <label
-                        for="settings_general_parallelizeChunkLoading"
+                        for="settings_advanced_parallelizeChunkLoading"
                         class="nsel ndrg"
                         title={`Whether to parallelize the chunk loading.
 
@@ -1119,7 +1172,7 @@ If set to true, it will load all the chunks simultaneously. This will be a lot f
 Default: ${config.constants.defaults.views.world.modeSettings["2D"].parallelizeChunkLoading}`}
                     >
                         <input
-                            id="settings_general_parallelizeChunkLoading"
+                            id="settings_advanced_parallelizeChunkLoading"
                             type="checkbox"
                             checked={config.views.world.modeSettings["2D"].parallelizeChunkLoading}
                             onChange={(event: TargetedEvent<HTMLInputElement, Event>): void => {

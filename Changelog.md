@@ -6,6 +6,23 @@
 
 # v1.0.0-beta.45
 
+## Additions
+
+-   Added the "Out-of-Bounds Value Action" option to the "Advanced" settings section in the new "Node Editor" subsection of the new "Editors" subsection.
+
+## Changes
+
+-   Float values inputted into the Node editor are now converted to 32-bit floats so that the displayed value matches the value that would be saved to the NBT.
+-   The Node editor no longer allows you to input non-integer values for bytes, floats, and ints.
+-   The Node editor no longer allows you to input `-0` for byte, float, int, and long values (it will be replaced with `0` and show a warning) (long values were already turned into `0` before this update but didn't show a warning before).
+-   The Node editor no clamps out-of-bounds values for byte, float, int, and long values. This can be changed in settings to one of several options:
+    -   `Discard Bits (Automatic Signedness)`: Discards higher bits, if the value is negative it will discard bits as if it was a signed integer, if it is positive it will discard bits as if it was an unsigned integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become 128.
+    -   `Discard Bits (Signed)`: Discards higher bits, will discard bits as if it was a signed integer. If the value is not an integer, it will clamp the value instead. ex. for a byte, -129 would become 127 and 384 would become -128.
+    -   `Clamp (Default)`: Clamp the value to the closest bound. ex. for a byte, -129 would become -128 and 384 would become 255.
+    -   `Error`: Treats it like an error and does not allow the input, like how it responds to entering NaN into a byte's value.
+    -   `Ignore With Warning`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
+    -   `Ignore`: Ignores the issue and lets you enter the value anyways.
+
 ## Fixes
 
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
