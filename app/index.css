@@ -250,6 +250,7 @@ img {
     --alternating-bg-color-2: hsl(0, 0%, 88%);
     --alternating-bg-hover-color: hsl(0, 0%, 85%);
     --alternating-bg-selected-color: hsl(180, 100%, 70%);
+    --alternating-bg-selected-hover-color: hsl(180, 100%, 60%);
     --alternating-bg-image: url("resource://images/backgrounds/alternating_1_light.png");
     --widget-overlay-bg-color: hsl(0, 0%, 65%);
     --widget-overlay-text-color: hsl(0, 0%, 0%);

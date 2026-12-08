@@ -4,6 +4,13 @@
 
 -   Windows builds are now code signed. -->
 
+# v1.0.0-beta.45
+
+## Fixes
+
+-   The delete tag button in the Node editor is now black instead of white when in light mode.
+-   Nodes in the Node editor now have a background color defined for hovering over a selected node while in light mode.
+
 # v1.0.0-beta.44
 
 > [!IMPORTANT]

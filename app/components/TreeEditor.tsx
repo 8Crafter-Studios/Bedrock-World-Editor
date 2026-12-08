@@ -313,6 +313,7 @@ export default class TreeEditor extends React.Component<
                         >
                             <img
                                 src={treeEditorIcons.generic.delete}
+                                class="invert_on_light_theme"
                                 style={{ width: "12px", margin: "2px", imageRendering: "pixelated" }}
                                 aria-hidden="true"
                             />
