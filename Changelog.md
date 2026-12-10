@@ -9,7 +9,7 @@
 ## Additions
 
 -   Added a World Settings editor to the "World Settings" left sidebar tab and sub-tabs of content type `LevelDat` (such as the `level.dat`, `level.dat_old`, and `level.dat_new` files).
-    -   The World Settings editor has an Achievements section that shows you whether achievements are enabled, lists why they aren't (when achievements are disabled), and has a button to reenable achievements.
+    -   The World Settings editor has an Achievements section that shows you whether achievements are enabled, lists why they aren't (when achievements are disabled), and has a button to reenable achievements ([#51](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/51)).
 -   Added the "Out-of-Bounds Value Action" option to the "Advanced" settings section in the new "Node Editor" subsection of the new "Editors" subsection.
 
 ## Changes
