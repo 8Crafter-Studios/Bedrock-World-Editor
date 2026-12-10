@@ -537,6 +537,16 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                                 if (achievementsDisabledReasonsContainerRef.current) {
                                     achievementsDisabledReasonsContainerRef.current.hidden = !achievementsDisabled;
                                 }
+                            } else {
+                                setStatusLabel: {
+                                    const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                    if (!statusLabelElement) {
+                                        console.warn("Status label element is missing.");
+                                        break setStatusLabel;
+                                    }
+                                    statusLabelElement.style.color = "#FFAA00";
+                                    statusLabelElement.textContent = "Reenable Achievements";
+                                }
                             }
                         }
                     }}
