@@ -8,6 +8,8 @@
 
 ## Additions
 
+-   Added a World Settings editor to the "World Settings" left sidebar tab and sub-tabs of content type `LevelDat` (such as the `level.dat`, `level.dat_old`, and `level.dat_new` files).
+    -   The World Settings editor has an Achievements section that shows you whether achievements are enabled, lists why they aren't (when achievements are disabled), and has a button to reenable achievements.
 -   Added the "Out-of-Bounds Value Action" option to the "Advanced" settings section in the new "Node Editor" subsection of the new "Editors" subsection.
 
 ## Changes
@@ -22,10 +24,12 @@
     -   `Error`: Treats it like an error and does not allow the input, like how it responds to entering NaN into a byte's value.
     -   `Ignore With Warning`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
     -   `Ignore`: Ignores the issue and lets you enter the value anyways.
+-   The tab opened by the "World Settings" left sidebar tab is now named "World Setttings" instead of "level.dat".
 
 ## Fixes
 
 -   Fixed a bug where a TODO comment was visible at the top of the context menu for tabs.
+-   Fixed a bug where editing the data of a sub-tab of content type `Map` in the Node editor or hex editor would not update the contents of the Prismarine-NBT or SNBT editors in some cases.
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
 -   Nodes in the Node editor now have a background color defined for hovering over a selected node while in light mode.
 

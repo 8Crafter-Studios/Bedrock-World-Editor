@@ -2117,12 +2117,13 @@ namespace exports {
             if (typeof tab === "string") {
                 switch (tab) {
                     case "world-settings":
+                        // TODO (Wiki): Add a note somewhere (probably on the wiki) about this being different from opening level.dat directly.
                         tab =
                             this.openTabs.find((tab) => tab.specialTabID === "world-settings") ??
                             this.openTab({
                                 contentType: "LevelDat",
                                 icon: "auto",
-                                name: "level.dat",
+                                name: "World Settings",
                                 parentTab: this,
                                 specialTabID: "world-settings",
                                 target: { type: "File", path: "level.dat" },
@@ -2302,6 +2303,10 @@ namespace exports {
         Map: {
             type: "Map";
             viewMode?: "map" | "node" | "jsonnbt" | "snbt" | "raw";
+        } & MCEntryContentTypeToTabManagerSubTabCurrentStateOptionsOptionBase;
+        LevelDat: {
+            type: "LevelDat";
+            viewMode?: "WorldSettings" | "node" | "jsonnbt" | "snbt" | "raw";
         } & MCEntryContentTypeToTabManagerSubTabCurrentStateOptionsOptionBase;
     }
 

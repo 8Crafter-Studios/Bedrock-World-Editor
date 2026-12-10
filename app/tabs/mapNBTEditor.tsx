@@ -162,6 +162,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                             if (!format.defaultValue) return; // TEMP: Remove this when a manual default value is added.
                             // TODO: Make this determine the default values dynamically (it needs to get the map ID from the LevelDB key and use that for the map ID in the default value) so as not to insert invalid data.
                             await props.tab.parentTab.db!.put(props.tab.target.key, format.defaultValue);
+                            missingLevelDBKey = false;
                             triggerLoadData();
                         }}
                     >
@@ -339,6 +340,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                         dataStorageObject={props.props.tab.currentState.options.dataStorageObject! as never}
                         onValueChange={(): undefined => {
                             props.props.tab.hasUnsavedChanges = true;
+                            delete props.props.tab.currentState.options.dataStorageObject?.lastEditedInModel;
                         }}
                         readonly={props.props.tab.readonly}
                         overlayBarRegistry={widgetRegistryRef.current ?? undefined}
@@ -383,6 +385,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                         dataStorageObject={props.props.tab.currentState.options.dataStorageObject! as HexEditorDataStorageObject}
                         onValueChange={(): undefined => {
                             props.props.tab.hasUnsavedChanges = true;
+                            delete props.props.tab.currentState.options.dataStorageObject?.lastEditedInModel;
                         }}
                         readonly={props.props.tab.readonly}
                         contentType={props.options.type}
@@ -406,7 +409,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                     <button
                         type="button"
                         class={props.tab.currentState.options.viewMode === "map" ? "selected" : ""}
-                        onClick={(event: JSX.TargetedMouseEvent<HTMLButtonElement>): void => {
+                        onClick={(event: TargetedMouseEvent<HTMLButtonElement>): void => {
                             if (event.currentTarget.classList.contains("selected")) return;
                             fakeAssertIsValidOptionsType(props.tab.currentState.options);
                             $(event.currentTarget).siblings("button").removeClass("selected");
@@ -420,7 +423,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                     <button
                         type="button"
                         class={props.tab.currentState.options.viewMode === "node" ? "selected" : ""}
-                        onClick={(event: JSX.TargetedMouseEvent<HTMLButtonElement>): void => {
+                        onClick={(event: TargetedMouseEvent<HTMLButtonElement>): void => {
                             if (event.currentTarget.classList.contains("selected")) return;
                             fakeAssertIsValidOptionsType(props.tab.currentState.options);
                             $(event.currentTarget).siblings("button").removeClass("selected");
@@ -434,7 +437,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                     <button
                         type="button"
                         class={props.tab.currentState.options.viewMode === "jsonnbt" ? "selected" : ""}
-                        onClick={(event: JSX.TargetedMouseEvent<HTMLButtonElement>): void => {
+                        onClick={(event: TargetedMouseEvent<HTMLButtonElement>): void => {
                             if (event.currentTarget.classList.contains("selected")) return;
                             fakeAssertIsValidOptionsType(props.tab.currentState.options);
                             $(event.currentTarget).siblings("button").removeClass("selected");
@@ -448,7 +451,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                     <button
                         type="button"
                         class={props.tab.currentState.options.viewMode === "snbt" ? "selected" : ""}
-                        onClick={(event: JSX.TargetedMouseEvent<HTMLButtonElement>): void => {
+                        onClick={(event: TargetedMouseEvent<HTMLButtonElement>): void => {
                             if (event.currentTarget.classList.contains("selected")) return;
                             fakeAssertIsValidOptionsType(props.tab.currentState.options);
                             $(event.currentTarget).siblings("button").removeClass("selected");
@@ -462,7 +465,7 @@ export default function MapEditorTab(props: MapEditorTabProps): JSX.SpecificElem
                     <button
                         type="button"
                         class={props.tab.currentState.options.viewMode === "raw" ? "selected" : ""}
-                        onClick={(event: JSX.TargetedMouseEvent<HTMLButtonElement>): void => {
+                        onClick={(event: TargetedMouseEvent<HTMLButtonElement>): void => {
                             if (event.currentTarget.classList.contains("selected")) return;
                             fakeAssertIsValidOptionsType(props.tab.currentState.options);
                             $(event.currentTarget).siblings("button").removeClass("selected");

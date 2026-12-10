@@ -285,9 +285,10 @@ export default function SubTabBar(props: SubTabBarProps): JSX.Element {
                         onClose={(): void => void tabContextMenu_setOpen(false)}
                     >
                         {/* IDEA: Add a Delete Tab/File option. */}
-                        {/* IEDA: Add a Copy File Path option to file entries. Maybe with an additional submenu to change the format of the copied path, like whether it is quoted and what type of quotes. */}
-                        {/* IEDA: Add a Reveal in File Exporer/Finder/File Manager option to file entries. */}
+                        {/* IDEA: Add a Copy File Path option to file entries. Maybe with an additional submenu to change the format of the copied path, like whether it is quoted and what type of quotes. */}
+                        {/* IDEA: Add a Reveal in File Exporer/Finder/File Manager option to file entries. */}
                         {/* IDEA: Add a Copy LevelDB Key As... option. The submenu options should have different formats to copy it as, such as: human readable, hex, base64, binary, etc. */}
+                        {/* IDEA: Add an options to save the file directly to the source (if this sub-tab targets a file), instead of waiting until the whole tab is saved. */}
                         {props.tab.isModified() ?
                             <>
                                 <MenuItem
