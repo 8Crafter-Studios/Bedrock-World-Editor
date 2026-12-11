@@ -61,6 +61,8 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
     const achievementsStatusRef: RefObject<HTMLParagraphElement> = useRef<HTMLParagraphElement>(null);
     const achievementsDisabledReasonsContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
     const achievementsDisabledReasonsRef: RefObject<HTMLUListElement> = useRef<HTMLUListElement>(null);
+    const achievementsDisablingRisksContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
+    const achievementsDisablingRisksRef: RefObject<HTMLUListElement> = useRef<HTMLUListElement>(null);
     if (props.dataStorageObject.dataType !== "NBT" && props.dataStorageObject.dataType !== "NBTCompound") {
         throw new Error(`Invalid data type for WorldSettingsEditor: ${props.dataStorageObject.dataType}`);
     }
@@ -145,14 +147,28 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
         WorldSettingsEditorThumbnailContextMenu_setOpen(true);
     }
     void onThumbnailRightClick; // TEMP
+    /**
+     * A reason that is currently causing achievements to be disabled.
+     *
+     * This should only include reasons that will disable achievements upon loading the world
+     * (so if it causes edit world to show achievements as disabled, and if you change something in the Minecraft edit world screen then it actually disables achievements,
+     * but if you just play the world achievements still work, then it should not be included in this type but inlcuded in the {@link AchievementsDisablingRisk} type instead).
+     */
     type AchievementsDisabledReason =
         | "hasBeenLoadedInCreative"
         | "creativeMode"
         // | "cheatsEnabled"
         | "commandsEnabled"
         | "educationFeaturesEnabled"
-        | "experiments" /* REVIEW */
-        | "behavior_pack_missing_product_type" /* TODO */;
+        | "behavior_pack_missing_product_type" /* TEST */ /* TODO */;
+    /**
+     * A risk of redisabling achievements.
+     *
+     * This should only include reasons that will only disable achievements if you edit the world in the Minecraft edit world screen, change something, and then save those changes.
+     *
+     * Reasons in this type will not disable achievements by just playing the world.
+     */
+    type AchievementsDisablingRisk = "experiments" | "flat_world";
 
     function checkAchievementsDisabled(): AchievementsDisabledReason[] | false {
         // TODO: Add checks for the things that disable achievements.
@@ -163,6 +179,43 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
         if (data.value.commandsEnabled?.value === 1) achievementsDisabledReasons.push("commandsEnabled");
         if (data.value.educationFeaturesEnabled?.value === 1) achievementsDisabledReasons.push("educationFeaturesEnabled");
         return achievementsDisabledReasons.length ? achievementsDisabledReasons : false;
+    }
+
+    function getEnabledExperiments():
+        | LooseAutocomplete<
+              Exclude<
+                  keyof {
+                      [key in keyof NonNullable<NBTSchemas.NBTSchemaTypes.LevelDat["value"]["experiments"]>["value"] as string extends key ? never
+                      : number extends key ? never
+                      : key]: never;
+                  },
+                  "experiments_ever_used" | "saved_with_toggled_experiments"
+              >
+          >[]
+        | false {
+        if (!data.value.experiments?.value) return false;
+        const enabledExperiments: string[] = Object.keys(data.value.experiments.value).filter(
+            (v: string): boolean => !["experiments_ever_used", "saved_with_toggled_experiments"].includes(v) && data.value.experiments?.value[v]?.value === 1
+        );
+        return enabledExperiments.length ? enabledExperiments : false;
+    }
+
+    function getAchievementsDisablingRisks(): AchievementsDisablingRisk[] | false {
+        // TODO: Add checks for the things that disable achievements.
+        const achievementsDisablingRisks: AchievementsDisablingRisk[] = [];
+        if (
+            // TEST: See what experiments_ever_used and saved_with_toggled_experiments actually do, and if they have any effect on achievements.
+            data.value.experiments?.value &&
+            Object.keys(data.value.experiments.value).some(
+                (v: string): boolean =>
+                    !["experiments_ever_used", "saved_with_toggled_experiments"].includes(v) && data.value.experiments?.value[v]?.value === 1
+            )
+        ) {
+            // TEST (Try Actually Getting Achievement): Test achievements with experiments again because there may not have been any enabled ones during the previous test.
+            achievementsDisablingRisks.push("experiments");
+        }
+        if (data.value.Generator?.value === 2) achievementsDisablingRisks.push("flat_world");
+        return achievementsDisablingRisks.length ? achievementsDisablingRisks : false;
     }
 
     // TODO: This needs to check for behavior packs that would cause achievements to be disabled, and maybe check the version too so that any behavior pack triggers a warning on the Minecraft versions that don't support "product_type": "addon".
@@ -177,7 +230,7 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
         // TODO: For options that will disable achievements if the world is ever edited (meaning playing it still gives achievements as long as you don't try to edit it in the edit world screen), have a separate list and button for that, and label them as something like "risky options".
         if (data.value.GameType?.value === 1) {
             // Individual players (including the host) being in Creative mode does not disable achievements, only the default game mode being Creative mode causes that.
-            // TEST (Try Actually Getting Achievement): Try actually getting an achievement while a player is set to Creative mode as long as the default game mode is not Creative mode.
+            // NOTE: Achievements work while a player is set to Creative mode as long as the default game mode is not Creative mode.
             // IDEA: Allow the user to select a game mode to change it to.
             settingsToChange.push("Default game mode (GameType): 1 (Creative) -> 0 (Survival)");
         }
@@ -193,10 +246,11 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
         if (data.value.educationFeaturesEnabled?.value === 1) {
             settingsToChange.push("Minecraft Education features (educationFeaturesEnabled): 1b (enabled) -> 0b (disabled)");
         }
-        // TEST (Try Actually Getting Achievement): See if having experiments on will redisable achievements. (it doesn't set hasBeenLoadedInCreative back to 1 unless I edit the world with it like that, playing the world doesn't set it to 1, and doesn't show the achievements disabled message, but try getting an achievement with it to make sure) (in the edit world screen it says achievements are disabled though, it shows both achievementsDisabled and achievementsPermanentlyDisabled as true)
-        // TEST (Try Actually Getting Achievement): See if the generator type being flat will redisable achievements. (it doesn't set hasBeenLoadedInCreative back to 1 unless I edit the world with it like that, playing the world doesn't set it to 1, and doesn't show the achievements disabled message, but try getting an achievement with it to make sure) (in the edit world screen it says achievements are disabled though, it shows both achievementsDisabled and achievementsPermanentlyDisabled as true)
+        // NOTE: Achievements work with experiments turned on. (in the edit world screen it says achievements are disabled though, it shows both achievementsDisabled and achievementsPermanentlyDisabled as true, and editing a settings and saving that change inside of the edit world screen disables achievements)
+        // NOTE: Achievements work with flat worlds. (in the edit world screen it says achievements are disabled though, it shows both achievementsDisabled and achievementsPermanentlyDisabled as true, and editing a settings and saving that change inside of the edit world screen disables achievements)
         // TEST: See if any player having operator will redisable achievements (this host does not do it (it doesn't even do anything unless commandsEnabled is on), but maybe only online players do it).
         // TEST: See if the world being from a template will redisable achievements.
+        // TODO (Config): Add an option to disable this prompt.
         if (settingsToChange.length) {
             const result: Electron.MessageBoxReturnValue = await dialog.showMessageBox(getCurrentWindow(), {
                 type: "warning",
@@ -232,10 +286,94 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
 
         return true;
     }
+    async function removeAchievementsDisablingRisks(): Promise<boolean> {
+        const settingsToChange: string[] = [];
+        let generatorTypeConversionTarget = 1;
+        // TODO (Config): Add options to disable the critical change warning prompts, or maybe per prompt.
+        // TODO: Add handing for weird altered values that still risk disabling achievements upon editing the world in the Minecraft edit world screen.
+        if (data.value.Generator?.value === 2) {
+            // IDEA: Allow the user to select a generator type to change it to.
+            const result: Electron.MessageBoxReturnValue = await dialog.showMessageBox(getCurrentWindow(), {
+                type: "warning",
+                title: "Bedrock World Editor",
+                message: "This will change the world from a flat world to a regular infinite world! Are you sure you want to proceed?",
+                detail: "This will cause all new chunks to generate with regular terrain instead of flat world terrain! Do not do this if you want this world to stay a flat world!\nIf you would like new chunks to generate as void instead of regular terrain, you can select the Convert to Void World Instead option below.",
+                buttons: ["Proceed", "Convert to Void World Instead", "Cancel"],
+                noLink: true,
+            });
+            if (result.response === 2) return false;
+            if (result.response === 1) generatorTypeConversionTarget = 5;
+            settingsToChange.push(
+                `World generator type (Generator): 2 (Flat) -> ${generatorTypeConversionTarget} (${
+                    generatorTypeConversionTarget === 1 ? "Infinite"
+                    : generatorTypeConversionTarget === 5 ? "Void"
+                    : `ERROR: Missing handler for generator type: ${generatorTypeConversionTarget}`
+                })`
+            );
+        }
+        const enabledExperiments = getEnabledExperiments();
+        if (enabledExperiments) {
+            // IDEA: Allow the user to select a generator type to change it to.
+            const result: Electron.MessageBoxReturnValue = await dialog.showMessageBox(getCurrentWindow(), {
+                type: "warning",
+                title: "Bedrock World Editor",
+                message: "This will disable all experimental toggles on the world! Are you sure you want to proceed?",
+                detail: "This may break things in your world! If you care about this world, make sure you know the side-effects of disabling each of these experiments and have a backup of the world before you do this!",
+                buttons: ["Proceed", "Cancel"],
+                noLink: true,
+            });
+            if (result.response === 1) return false;
+            // REVIEW: Decide if this should actually change the options that cause the world to display as experimental (experiments_ever_used and saved_with_toggled_experiments), since they don't appear to risk achievements (make sure to uncomment the code that actually sets the value too if this code is uncommented).
+            // if (data.value.experiments?.value.experiments_ever_used?.value === 1) {
+            //     settingsToChange.push("Experiments ever used (experiments.experiments_ever_used): 1 (true) -> 0 (false)");
+            // }
+            // if (data.value.experiments?.value.saved_with_toggled_experiments?.value === 1) {
+            //     settingsToChange.push("Saved with toggled experiments (experiments.saved_with_toggled_experiments): 1 (true) -> 0 (false)");
+            // }
+            for (const experiment of enabledExperiments) {
+                // IDEA: Add experiment name translations, maybe using the vanilla lang files.
+                settingsToChange.push(`${experiment} experiment (experiments.${experiment}): 1 (enabled) -> 0 (disabled)`);
+            }
+        }
+        // TODO (Config): Add an option to disable this prompt.
+        if (settingsToChange.length) {
+            const result: Electron.MessageBoxReturnValue = await dialog.showMessageBox(getCurrentWindow(), {
+                type: "warning",
+                title: "Bedrock World Editor",
+                message:
+                    "One or more settings will need to be changed in order to remove all achievements disabling risks, proceeding will change them to the following values:",
+                detail: settingsToChange.join("\n"),
+                buttons: ["Proceed", "Cancel"],
+                noLink: true,
+            });
+            if (result.response === 1) return false;
+        }
+
+        if (data.value.Generator?.value === 2) {
+            data.value.Generator.value = generatorTypeConversionTarget;
+            markTabAsModified();
+        }
+        if (enabledExperiments && data.value.experiments?.value) {
+            // if (data.value.experiments.value.experiments_ever_used?.value === 1) {
+            //     data.value.experiments.value.experiments_ever_used.value = 0;
+            // }
+            // if (data.value.experiments.value.saved_with_toggled_experiments?.value === 1) {
+            //     data.value.experiments.value.saved_with_toggled_experiments.value = 0;
+            // }
+            for (const experiment of enabledExperiments) {
+                if (data.value.experiments.value[experiment]?.value !== 1) continue;
+                data.value.experiments.value[experiment].value = 0;
+            }
+            markTabAsModified();
+        }
+
+        return true;
+    }
     // TEMP: This will likely need to allow an additional parent tab type in the future when .mcworld/.zip support is added.
     const parentTabCanHaveAdditionalOptions = props.tab.parentTab.type === "world";
     const tabHasAdditionalOptions = props.tab.specialTabID === "world-settings";
     let achievementsDisabled: AchievementsDisabledReason[] | false = checkAchievementsDisabled();
+    let achievementsDisablingRisk: AchievementsDisablingRisk[] | false = getAchievementsDisablingRisks();
     function AchievementsDisabledReasonsList(): JSX.Element {
         if (!achievementsDisabled) return <></>;
         return (
@@ -250,15 +388,6 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                             return <li>Commands (cheats) are enabled.</li>;
                         case "educationFeaturesEnabled":
                             return <li>Minecraft Education features are enabled.</li>;
-                        case "experiments":
-                            return <li>One or more experiments are enabled.</li>;
-                        // TODO: Make this show a list of the enabled experiments.
-                        // return (
-                        //     <li>
-                        //         One or more experiments are enabled:
-                        //         <ul>{enabledExperiments.map()}</ul>
-                        //     </li>
-                        // );
                         case "behavior_pack_missing_product_type":
                             return <li>One or more behavior packs are disabling achievements.</li>;
                         // TODO: Make this show a list of which behavior packs are the issue.
@@ -275,6 +404,34 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
             </>
         );
     }
+    function AchievementsDisablingRisksList(): JSX.Element {
+        if (!achievementsDisablingRisk) return <></>;
+        return (
+            <>
+                {achievementsDisablingRisk.map((risk: AchievementsDisablingRisk): JSX.Element => {
+                    switch (risk) {
+                        case "experiments": {
+                            const enabledExperiments = getEnabledExperiments();
+                            return (
+                                <li>
+                                    One or more experimental toggles are enabled:
+                                    <ul>
+                                        {enabledExperiments ?
+                                            enabledExperiments.map((experiment) => <li>{experiment}</li>)
+                                        :   <li style={{ color: "red" }}>ERROR: No enabled experiments found.</li>}
+                                    </ul>
+                                </li>
+                            );
+                        }
+                        case "flat_world":
+                            return <li>The world is a flat world.</li>;
+                        default:
+                            return <li style={{ color: "red" }}>ERROR: Missing handler for achievements disabling risk: {risk}</li>;
+                    }
+                })}
+            </>
+        );
+    }
     return (
         <div style={{ display: "flex", height: "-webkit-fill-available", flexDirection: "column" }} ref={mergeRefs(containerRef, props.containerRef)}>
             <ControlledMenu
@@ -283,7 +440,7 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                 direction="right"
                 onClose={(): void => void WorldSettingsEditorThumbnailContextMenu_setOpen(false)}
             >
-                {/* TEST (Important): See if world_icon.jpeg supports more than JPEG (ex. PNG, GIF, WEBP, and JPEGXL) */}
+                {/* TEST (Important): See if world_icon.jpeg supports more than just JPEG (it likely still needs to use the .jpeg file extension though) (ex. PNG, GIF, WEBP, and JPEGXL) */}
                 <MenuItem
                     onClick={async (): Promise<void> => {
                         // TODO
@@ -492,9 +649,10 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                         } finally {
                             if (!achievementsDisabled) currentTarget.hidden = true;
                             currentTarget.disabled = false;
+                            // enableResult will be false if the user canceled the operation.
                             if (enableResult !== false) {
-                                if (achievementsStatusRef.current /* enableResult will be false if the user canceled the operation. */) {
-                                    if (achievementsDisabled) {
+                                if (achievementsDisabled) {
+                                    if (achievementsStatusRef.current) {
                                         achievementsStatusRef.current.style.color = "#FF5454";
                                         // TEMP: Once behavior pack checks are added, this should only show the file name when not accessing through the World Settings left sidebar tab (in which case there is no behavior pack check either).
                                         achievementsStatusRef.current.textContent = `Achievements are currently disabled${
@@ -502,16 +660,21 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                                                 ` in ${props.tab.target.path === "" ? path.basename(props.tab.parentTab.path) : props.tab.target.path}`
                                             :   ` (ERROR: UNEXPECTED TARGET TYPE: ${props.tab.target.type})`
                                         }.`;
-                                        setStatusLabel: {
-                                            const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
-                                            if (!statusLabelElement) {
-                                                console.warn("Status label element is missing.");
-                                                break setStatusLabel;
-                                            }
-                                            statusLabelElement.style.color = "#FF6A00";
-                                            statusLabelElement.textContent = "ERROR: Achievements Not Enabled";
+                                    }
+                                    setStatusLabel: {
+                                        const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                        if (!statusLabelElement) {
+                                            console.warn("Status label element is missing.");
+                                            break setStatusLabel;
                                         }
-                                    } else {
+                                        statusLabelElement.style.color = "#FF6A00";
+                                        statusLabelElement.textContent = "ERROR: Achievements Not Enabled";
+                                    }
+                                } else {
+                                    if (achievementsDisablingRisk) {
+                                        if (achievementsDisablingRisksContainerRef.current) achievementsDisablingRisksContainerRef.current.hidden = false;
+                                    }
+                                    if (achievementsStatusRef.current) {
                                         achievementsStatusRef.current.style.color = "#54FF54";
                                         // TEMP: Once behavior pack checks are added, this should only show the file name when not accessing through the World Settings left sidebar tab (in which case there is no behavior pack check either).
                                         achievementsStatusRef.current.textContent = `Achievements are currently enabled${
@@ -519,15 +682,15 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                                                 ` in ${props.tab.target.path === "" ? path.basename(props.tab.parentTab.path) : props.tab.target.path}`
                                             :   ` (ERROR: UNEXPECTED TARGET TYPE: ${props.tab.target.type})`
                                         }.`;
-                                        setStatusLabel: {
-                                            const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
-                                            if (!statusLabelElement) {
-                                                console.warn("Status label element is missing.");
-                                                break setStatusLabel;
-                                            }
-                                            statusLabelElement.style.color = "#54FF54";
-                                            statusLabelElement.textContent = "Achievements Enabled";
+                                    }
+                                    setStatusLabel: {
+                                        const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                        if (!statusLabelElement) {
+                                            console.warn("Status label element is missing.");
+                                            break setStatusLabel;
                                         }
+                                        statusLabelElement.style.color = "#54FF54";
+                                        statusLabelElement.textContent = "Achievements Enabled";
                                     }
                                 }
                                 if (achievementsDisabledReasonsRef.current) render(null, achievementsDisabledReasonsRef.current);
@@ -559,15 +722,109 @@ export function WorldSettingsEditor(props: WorldSettingsEditorProps): JSX.Elemen
                         ` (${props.tab.target.path === "" ? path.basename(props.tab.parentTab.path) : props.tab.target.path})`
                     :   ` (ERROR: UNEXPECTED TARGET TYPE: ${props.tab.target.type})`}
                 </button>
+                <div hidden={!!achievementsDisabled || !achievementsDisablingRisk} ref={achievementsDisablingRisksContainerRef}>
+                    <hr />
+                    <p style={{ color: "#FFFF54" }}>There are one or more risks of achievements being disabled.</p>
+                    <p>
+                        NOTE: Achievements will still work, even with these on. These will only cause achievements to be disabled if you go to edit the world in
+                        the Minecraft edit world screen, change an option, and then save those changes. As long as you don't do that then achievements will stay
+                        enabled.
+                        <br />
+                        If you want to be able to edit settings in the Minecraft edit world screen without achievements getting disabled, you can click the
+                        button below this list to remove the listed risks:
+                    </p>
+                    <ul ref={achievementsDisablingRisksRef}>
+                        <AchievementsDisablingRisksList />
+                    </ul>
+                    <button
+                        type="button"
+                        title="" // TODO
+                        class="genericRoundButton"
+                        onClick={async (event: TargetedMouseEvent<HTMLButtonElement>): Promise<void> => {
+                            event.preventDefault();
+                            const currentTarget: HTMLButtonElement = event.currentTarget;
+                            if (currentTarget.disabled) return;
+                            currentTarget.blur();
+                            currentTarget.disabled = true;
+                            setStatusLabel: {
+                                const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                if (!statusLabelElement) {
+                                    console.warn("Status label element is missing.");
+                                    break setStatusLabel;
+                                }
+                                statusLabelElement.style.color = "#447FFF";
+                                statusLabelElement.textContent = "Removing achievements disabling risks...";
+                            }
+                            let enableResult: boolean | null = null;
+                            try {
+                                enableResult = await removeAchievementsDisablingRisks();
+                                achievementsDisablingRisk = getAchievementsDisablingRisks();
+                            } catch (e) {
+                                reportError(e);
+                            } finally {
+                                currentTarget.disabled = false;
+                                if (enableResult !== false) {
+                                    if (achievementsDisablingRisk) {
+                                        setStatusLabel: {
+                                            const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                            if (!statusLabelElement) {
+                                                console.warn("Status label element is missing.");
+                                                break setStatusLabel;
+                                            }
+                                            statusLabelElement.style.color = "#FF6A00";
+                                            statusLabelElement.textContent = "ERROR: Achievements Disabling Risks Not Removed";
+                                        }
+                                    } else {
+                                        setStatusLabel: {
+                                            const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                            if (!statusLabelElement) {
+                                                console.warn("Status label element is missing.");
+                                                break setStatusLabel;
+                                            }
+                                            statusLabelElement.style.color = "#54FF54";
+                                            statusLabelElement.textContent = "Achievements Disabling Risks Removed";
+                                        }
+                                    }
+                                    if (achievementsDisablingRisksRef.current) render(null, achievementsDisablingRisksRef.current);
+                                    if (achievementsDisablingRisk && achievementsDisablingRisksRef.current) {
+                                        render(<AchievementsDisablingRisksList />, achievementsDisablingRisksRef.current);
+                                    }
+                                    if (achievementsDisablingRisksContainerRef.current) {
+                                        achievementsDisablingRisksContainerRef.current.hidden = !achievementsDisablingRisk;
+                                    }
+                                } else {
+                                    setStatusLabel: {
+                                        const statusLabelElement: HTMLSpanElement | null = currentTarget.querySelector("span");
+                                        if (!statusLabelElement) {
+                                            console.warn("Status label element is missing.");
+                                            break setStatusLabel;
+                                        }
+                                        statusLabelElement.style.color = "#FFAA00";
+                                        statusLabelElement.textContent = "Remove Achievements Disabling Risks";
+                                    }
+                                }
+                            }
+                        }}
+                        disabled={props.tab.readonly}
+                    >
+                        <span style={{ color: "#FFAA00" }}>Remove Achievements Disabling Risks</span>
+                        {!tabHasAdditionalOptions &&
+                            (props.tab.target.type === "File" ?
+                                ` (${props.tab.target.path === "" ? path.basename(props.tab.parentTab.path) : props.tab.target.path})`
+                            :   ` (ERROR: UNEXPECTED TARGET TYPE: ${props.tab.target.type})`)}
+                    </button>
+                </div>
             </div>
 
             {/* TODO (Very Important): Use eduOffer to show if it is an Education Edition world (also see if all worlds created in Education Edition have that, and it so label it as an Education Edition only world instead, also see what happens if I try to open a world with eduOffer set to 1 in Pocket Edition, Bedrock Edition, or China Edition), and have an option to convert it to a Bedrock world, also see if China Edition worlds can be detected too. */}
 
-            {/* TODO: Add a button to revive all Hardcore mode players, and one to mark the world as no one dying in hardcore mode, and maybe add buttons to the widget bar of Player tabs to revive individual players (that only show up when the player has died in Hardcore mode). */}
+            {/* TODO (Important): Add a button to revive all Hardcore mode players, and one to mark the world as no one dying in hardcore mode, and maybe add buttons to the widget bar of Player tabs to revive individual players (that only show up when the player has died in Hardcore mode). */}
 
-            {/* TODO: Add a button to remove the label on the world that says a player has died in it, or whichever one makes the hardcore mode icon gray. */}
+            {/* TODO (Important): Add a button to remove the label on the world that says a player has died in it, or whichever one makes the hardcore mode icon gray. */}
 
-            {/* TODO: Add options for many world settings. */}
+            {/* TODO (Important): Add options for many world settings. */}
+            
+            {/* TODO (Very Important): Add options for changing the world name and thumnail(s) (including the screenshot thumbnail (screenshot_icon_0.jpeg)). */}
 
             {parentTabCanHaveAdditionalOptions && !tabHasAdditionalOptions && (
                 <Notice
