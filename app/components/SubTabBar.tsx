@@ -359,7 +359,7 @@ export default function SubTabBar(props: SubTabBarProps): JSX.Element {
                             <MenuItem
                                 onClick={async (): Promise<void> => {
                                     tabDataStorageObject = props.tab.currentState.options.dataStorageObject;
-                                    const isNBTBinary: boolean = tabDataStorageObject?.sourceType.type === "NBT";
+                                    const isNBTBinary: boolean = tabDataStorageObject?.sourceType?.type === "NBT";
                                     const rawFileExtension: string | undefined = (
                                         tabDataStorageObject?.sourceType ??
                                         props.tab.formatData ??

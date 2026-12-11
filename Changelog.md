@@ -29,6 +29,7 @@
 
 ## Fixes
 
+-   Fixed a bug where a sub-tab's data could not be exported as binary while in raw mode.
 -   Fixed a bug where a TODO comment was visible at the top of the context menu for tabs.
 -   Fixed a bug where editing the data of a sub-tab of content type `Map` in the Node editor or hex editor would not update the contents of the Prismarine-NBT or SNBT editors in some cases.
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
