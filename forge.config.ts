@@ -16,7 +16,12 @@ import type { ConfigEnv } from "vite";
 
 if (existsSync(path.join(__dirname, ".env"))) loadEnvFile(path.join(__dirname, ".env"));
 
-const osxSigningEnabled = !!(process.env.APPLE_SIGNING_IDENTITY && process.env.APPLE_TEAM_ID && process.env.APPLE_ID && process.env.APPLE_ID_APP_SPECIFIC_PASSWORD);
+const osxSigningEnabled: boolean = !!(
+    process.env.APPLE_SIGNING_IDENTITY &&
+    process.env.APPLE_TEAM_ID &&
+    process.env.APPLE_ID &&
+    process.env.APPLE_ID_APP_SPECIFIC_PASSWORD
+);
 
 const config: ForgeConfig = {
     packagerConfig: {
@@ -37,7 +42,7 @@ const config: ForgeConfig = {
         osxSign:
             osxSigningEnabled ?
                 {
-                    identity: process.env.APPLE_SIGNING_IDENTITY,
+                    identity: process.env.APPLE_SIGNING_IDENTITY!,
                 }
             :   undefined!,
         osxNotarize: /* osxSigningEnabled ?
@@ -66,6 +71,8 @@ const config: ForgeConfig = {
                     icon: "resources/icon.png",
                     mimeType: ["x-scheme-handler/bedrock-world-editor"],
                     categories: ["Development", "Utility"],
+                    homepage: "https://github.com/8Crafter-Studios/Bedrock-World-Editor", // TEST: This should show up inside of things like the GDebi Package Installer and maybe the Discover app.
+                    // license // TEST: See if this is already inferred and does not need to be specified here.
                 },
             },
             ["linux"]
@@ -76,6 +83,7 @@ const config: ForgeConfig = {
                 mimeType: ["x-scheme-handler/bedrock-world-editor"],
                 categories: ["Development", "Utility"],
                 section: "editors",
+                homepage: "https://github.com/8Crafter-Studios/Bedrock-World-Editor", // TEST: This should show up inside of things like the GDebi Package Installer and maybe the Discover app.
             },
         }),
         new MakerDMG({
