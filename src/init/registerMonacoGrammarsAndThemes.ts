@@ -1539,6 +1539,27 @@ async function main(_language: LanguageId): Promise<void> {
                     ),
                 },
                 {
+                    uri: "inmemory://schemas/json/NBTRegistry",
+                    fileMatch: [
+                        "**?contentType=NBTRegistry",
+                        "**?contentType=NBTRegistry&*",
+                        "**/JSONSchema/NBTRegistry",
+                        "**/ContentType:NBTRegistry",
+                        "**/ContentType:NBTRegistry/**$",
+                        "**?contentType=NBTRegistryBackup",
+                        "**?contentType=NBTRegistryBackup&*",
+                        "**/JSONSchema/NBTRegistryBackup",
+                        "**/ContentType:NBTRegistryBackup",
+                        "**/ContentType:NBTRegistryBackup/**$",
+                    ],
+                    schema: NBTSchemas.Utils.Conversion.ToJSONSchema.nbtSchemaToJsonSchema(
+                        NBTSchemas.nbtSchemas.NBTRegistry,
+                        undefined,
+                        { makeValueSchema: true },
+                        true
+                    ),
+                },
+                {
                     uri: "inmemory://schemas/json/PlayerDat",
                     fileMatch: [
                         "**?contentType=PlayerDat",

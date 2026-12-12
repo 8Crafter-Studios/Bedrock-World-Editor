@@ -11,6 +11,9 @@
 -   Added a World Settings editor to the "World Settings" left sidebar tab and sub-tabs of content type `LevelDat` (such as the `level.dat`, `level.dat_old`, and `level.dat_new` files).
     -   The World Settings editor has an Achievements section that shows you whether achievements are enabled, lists why they aren't (when achievements are disabled), and has a button to reenable achievements ([#51](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/51)).
         -   The Achievements section also has a section for achievements disabling risks, which are settings that don't prevent achievements and you can play the world with them on and still get achievements, but if you try to edit the world in Minecraft's edit world screen, it will say achievements are disabled (even though they aren't), and if you change a setting in the Minecraft edit world screen and save the changes, then it will actually disable achievements again until you reenable them with the app. There is also a button to remove all of these risks (separate from the reenable achievements button), which will change the settings to remove the risk. For example, a world being a flat world is an achievements disabling risk, and if you click the button to remove the risks, it will change the world generator type to either Infinite or Void (depending on what you select in the prompt). As another example, experimental toggles are also an achievements disabling risk, so the button will also disable all experimental toggles.
+-   Added support for `SubChunkPrefix` version `0x0A` (v10).
+-   Added support for the `NBTRegistry` content type.
+-   Added support for the `NBTRegistryBackup` content type.
 -   Added the "Out-of-Bounds Value Action" option to the "Advanced" settings section in the new "Node Editor" subsection of the new "Editors" subsection.
 
 ## Changes
@@ -26,15 +29,20 @@
     -   `Ignore With Warning`: Ignores the issue and lets you enter the value anyways, but flashes the text box yellow and (in the future) shows a warning message.
     -   `Ignore`: Ignores the issue and lets you enter the value anyways.
 -   The tab opened by the "World Settings" left sidebar tab is now named "World Setttings" instead of "level.dat".
+-   Miscellaneous NBT schema fixes and improvements, see the [`mcbe-leveldb` changelog](https://github.com/8Crafter-Studios/mcbe-leveldb/blob/main/Changelog.md) for more details (v1.0.0-beta.44 used v1.30.0 of `mcbe-leveldb`, this version uses v1.31.0).
 
 ## Fixes
 
+-   The generator type line in the world hover info in the world selection menu now displays generator types `3` and `4` as `nether` and `the_end` respectively.
 -   Fixed a bug where a sub-tab's data could not be exported as binary while in raw mode.
 -   Fixed a bug where a TODO comment was visible at the top of the context menu for tabs.
 -   Fixed a bug where editing the data of a sub-tab of content type `Map` in the Node editor or hex editor would not update the contents of the Prismarine-NBT or SNBT editors in some cases.
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
 -   Nodes in the Node editor now have a background color defined for hovering over a selected node while in light mode.
 -   The detection of the Better on Bedrock and WorldEdit Bedrock integrations will no longer error while checking the world behavior packs or world behavior pack history if the corresponding files are not present.
+-   Fixed a bug where the parsers for the following content types could put unnecessary `name` properties into certain compounds in the parsed data (this didn't causes any issues aside from a few warnings in the Prismarine-NBT editor):
+    -   `SubChunkPrefix`
+    -   `LegacyTerrain`
 
 # v1.0.0-beta.44
 
