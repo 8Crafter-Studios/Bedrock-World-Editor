@@ -91,6 +91,7 @@ jobs:
                   LEVELDB_ZLIB_ARCH_OVERRIDE: ${{ matrix.arch }}
                   APPLE_ID: ${{ secrets.APPLE_ID }}
                   APPLE_ID_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_ID_APP_SPECIFIC_PASSWORD }}
+                  APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
                   APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
               run: npm run publish -- --arch="${{ matrix.arch }}"
 
