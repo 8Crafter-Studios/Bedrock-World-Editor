@@ -32,6 +32,7 @@ import type { WorldXPackHistoryJSONSchema, WorldXPacksJSONSchema } from "../tabs
 import json5 from "json5";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { existsSync } from "node:fs";
 
 // const LAYER_NAMES = ["waystones"] as const satisfies readonly string[];
 // const LAYER_INDICES = Object.fromEntries(
@@ -730,6 +731,7 @@ const thisIntegration = {
         }
         worldBehaviorPacksUUIDCheck: {
             try {
+                if (!existsSync(path.join(tab.tempPath ?? tab.path, "world_behavior_packs.json"))) break worldBehaviorPacksUUIDCheck;
                 const worldBehaviorPacksJSON: WorldXPacksJSONSchema = json5.parse(
                     await readFile(path.join(tab.tempPath ?? tab.path, "world_behavior_packs.json"), "utf-8")
                 );
@@ -747,6 +749,7 @@ const thisIntegration = {
         }
         worldBehaviorPackHistoryUUIDCheck: {
             try {
+                if (!existsSync(path.join(tab.tempPath ?? tab.path, "world_behavior_pack_history.json"))) break worldBehaviorPackHistoryUUIDCheck;
                 const worldBehaviorPackHistoryJSON: WorldXPackHistoryJSONSchema = json5.parse(
                     await readFile(path.join(tab.tempPath ?? tab.path, "world_behavior_pack_history.json"), "utf-8")
                 );

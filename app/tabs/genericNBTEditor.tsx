@@ -144,7 +144,7 @@ export default function GenericNBTEditorTab(props: GenericNBTEditorTabProps): JS
                     associated with this sub-tab does not exist.
                 </h2>
                 {((): boolean => {
-                    if (props.tab.target.type === "File") return false;
+                    if (props.tab.target.type === "File") return false; // TODO (Important): Add a way to have the button be able to create a missing file.
                     if (props.tab.target.type === "ChunksDatEntry") return false;
                     const contentType = props.tab.contentType === "Unknown" ? getContentTypeFromDBKey(props.tab.target.key) : props.tab.contentType;
                     const format: EntryContentTypeFormatData = props.tab.formatData ?? entryContentTypeToFormatMap[contentType];

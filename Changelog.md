@@ -34,6 +34,7 @@
 -   Fixed a bug where editing the data of a sub-tab of content type `Map` in the Node editor or hex editor would not update the contents of the Prismarine-NBT or SNBT editors in some cases.
 -   The delete tag button in the Node editor is now black instead of white when in light mode.
 -   Nodes in the Node editor now have a background color defined for hovering over a selected node while in light mode.
+-   The detection of the Better on Bedrock and WorldEdit Bedrock integrations will no longer error while checking the world behavior packs or world behavior pack history if the corresponding files are not present.
 
 # v1.0.0-beta.44
 
