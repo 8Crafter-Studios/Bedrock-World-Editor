@@ -14,6 +14,7 @@
 
 -   Added Async Mode to the "View Files" tab ([#55](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/55)).
 -   LevelDB entries in the "Ticking Areas" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
+-   The context menu for entries in the "Ticks" tab now has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
 
 ## Removals
 
@@ -21,7 +22,7 @@
 
 ## Fixes
 
--   Fixed the search loading screen being offcenetered in many left sidebar tabs. 
+-   Fixed the search loading screen being offcenetered in many left sidebar tabs.
 -   The search progress of the left sidebar tabs now accounts for entries skipped by the content type filters.
 
 # v1.0.0-beta.45
@@ -1029,7 +1030,7 @@
         -   Plain Text
 -   Added hover text to a few options in the context menu of tabs to tell you that holding ALT while clicking the option causes the option to save the tab in unsafe mode.
 -   Added the ability to open sub-tabs in the background instead of immediately switching to them upon opening them by clicking on them while holding ALT (as an alternative for people who don't have a scroll wheel button).
--   Added two new button to the "Ticks" tab to allow creating new `PendingTicks` and `RandomTicks` LevelDB entries (a similar feature will be added to other tabs in the future).
+-   Added two new buttons to the "Ticks" tab to allow creating new `PendingTicks` and `RandomTicks` LevelDB entries (a similar feature will be added to other tabs in the future).
 -   LevelDB entries in the "Ticks" tab now have a context menu with an option to delete them (this feature will be added to other tabs in the future).
 -   Added support for Control+Click (macOS only) and the context menu key being able to open context menus like right-clicking.
 

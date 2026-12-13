@@ -12,7 +12,7 @@ import {
     type NBTSchemas,
 } from "mcbe-leveldb";
 import NBT from "prismarine-nbt";
-import { ControlledMenu, MenuItem } from "@szhsin/react-menu";
+import { ControlledMenu, MenuItem, SubMenu, type ClickEvent as ContextMenu_ClickEvent } from "@szhsin/react-menu";
 import { LoadingScreenContents } from "../app";
 import type { SearchSyntaxHelpInfo } from "../components/SearchSyntaxHelpMenu";
 import { viewFilesTabSearchSyntax } from "./viewFiles";
@@ -20,7 +20,7 @@ import SearchSyntaxHelpMenu from "../components/SearchSyntaxHelpMenu";
 import SearchString from "search-string";
 import { PageNavigation } from "../components/PageNavigation";
 import EditorWidgetOverlayBar from "../components/EditorWidgetOverlayBar";
-import { dialog } from "@electron/remote";
+import { clipboard, dialog } from "@electron/remote";
 import showDBKeyCreationDialog from "../components/DBKeyCreationDialog";
 import Notice from "../components/Notice";
 import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
@@ -1466,6 +1466,41 @@ async function getTicksTabContents(tab: TabManagerTab, signal: AbortSignal): Pro
     return <Contents />;
 }
 
+type CopyContextMenuItemValue =
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value: string;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions?: undefined;
+      }
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value?: string | undefined;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions: {
+              /**
+               * The option label.
+               */
+              label: string;
+              /**
+               * The value to copy when the option is selected.
+               */
+              value: string;
+          }[];
+      };
+
 // eslint-disable-next-line @typescript-eslint/require-await -- TEMP
 async function getTicksTabContentsRows(data: {
     /**
@@ -1488,10 +1523,11 @@ async function getTicksTabContentsRows(data: {
 }): Promise<JSX.Element[]> {
     // const columns = config
     switch (data.mode) {
+        // TODO (UX): Use the Intl number formatter on the displayed column values (and maybe have separate formatted and raw copy options).
         case "simple_randomTicks": {
             const columns = config.views.ticks.modeSettings.simple.sections.randomTicks.columns;
             return data.randomTickKeys.map((randomTickKey: RandomTickKeyData): JSX.Element => {
-                // IDEA: Make it so that when right clicking on different cells of the row, there will be an addition context menu option to copy the value of that cell.
+                let copyContextMenuItemValue: CopyContextMenuItemValue | null = null as CopyContextMenuItemValue | null;
                 function Row(): JSX.Element {
                     const [entryContextMenu_isOpen, entryContextMenu_setOpen] = useState(false);
                     const [entryContextMenu_anchorPoint, entryContextMenu_setAnchorPoint] = useState({ x: 0, y: 0 });
@@ -1503,6 +1539,14 @@ async function getTicksTabContentsRows(data: {
                         //     y: event.clientY,
                         // };
                         // console.log(clickPosition);
+
+                        copyContextMenuItemValue = null;
+                        valueCopyContextItemConfiguration: if (rowRef.current && event.target !== null && event.target instanceof Element) {
+                            const containerCell: HTMLTableCellElement | null = event.target.closest("td");
+                            if (containerCell?.parentElement !== rowRef.current) break valueCopyContextItemConfiguration;
+                            if (containerCell.dataset.copyData === undefined) break valueCopyContextItemConfiguration;
+                            copyContextMenuItemValue = JSON.parse(containerCell.dataset.copyData) as CopyContextMenuItemValue;
+                        }
 
                         entryContextMenu_setAnchorPoint({ x: event.clientX, y: event.clientY });
                         entryContextMenu_setOpen(true);
@@ -1522,6 +1566,7 @@ async function getTicksTabContentsRows(data: {
                             false
                         );
                     }
+                    const rowRef: RefObject<HTMLTableRowElement> = useRef<HTMLTableRowElement>(null);
                     return (
                         <>
                             <ControlledMenu
@@ -1556,6 +1601,37 @@ async function getTicksTabContentsRows(data: {
                                 >
                                     Delete LevelDB Entry
                                 </MenuItem>
+                                {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
+                                    <MenuItem
+                                        onClick={(_event: ContextMenu_ClickEvent): void => {
+                                            // if (!(event.syntheticEvent.currentTarget instanceof HTMLLIElement)) return;
+                                            // event.syntheticEvent.currentTarget.ariaDisabled = "true";
+                                            // event.syntheticEvent.currentTarget.classList.add("szh-menu__item--disabled");
+                                            if (copyContextMenuItemValue?.value === undefined) return;
+                                            clipboard.writeText(copyContextMenuItemValue.value);
+                                            // copyContextMenuItemValue = null;
+                                        }}
+                                        disabled={copyContextMenuItemValue?.value === undefined}
+                                    >
+                                        Copy Cell Value
+                                    </MenuItem>
+                                :   null}
+                                {!!copyContextMenuItemValue?.formatOptions && (
+                                    <SubMenu label="Copy Cell Value as...">
+                                        {...copyContextMenuItemValue.formatOptions.map(
+                                            (formatOption: NonNullable<CopyContextMenuItemValue["formatOptions"]>[number]): JSX.Element => (
+                                                <MenuItem
+                                                    onClick={(_event: ContextMenu_ClickEvent): void => {
+                                                        clipboard.writeText(formatOption.value);
+                                                        copyContextMenuItemValue = null;
+                                                    }}
+                                                >
+                                                    {formatOption.label}
+                                                </MenuItem>
+                                            )
+                                        )}
+                                    </SubMenu>
+                                )}
                             </ControlledMenu>
                             <tr
                                 onDblClick={(): void => {
@@ -1580,12 +1656,24 @@ async function getTicksTabContentsRows(data: {
                                     onEntryMiddleClick(event);
                                 }}
                                 onContextMenu={onEntryRightClick}
+                                ref={rowRef}
                             >
                                 {columns.map((column: (typeof columns)[number]): JSX.Element => {
                                     switch (column) {
                                         case "DBKey":
-                                            return <td>{randomTickKey.displayKey}</td>;
-                                        case "CurrentTick":
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            { label: "Raw key hex", value: randomTickKey.rawKey.toString("hex") },
+                                                            { label: "Display key", value: randomTickKey.displayKey },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {randomTickKey.displayKey}
+                                                </td>
+                                            );
+                                        case "CurrentTick": {
                                             if (randomTickKey.data === undefined) {
                                                 return (
                                                     <td>
@@ -1600,14 +1688,19 @@ async function getTicksTabContentsRows(data: {
                                                     </td>
                                                 );
                                             }
+                                            if (randomTickKey.data.parsed.value.currentTick?.type !== "int") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = String(randomTickKey.data.parsed.value.currentTick.value);
                                             return (
-                                                <td>
-                                                    {randomTickKey.data.parsed.value.currentTick?.type === "int" ?
-                                                        randomTickKey.data.parsed.value.currentTick.value
-                                                    :   <span style="color: red;">null</span>}
-                                                </td>
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
                                             );
-                                        case "TickCount":
+                                        }
+                                        case "TickCount": {
                                             if (randomTickKey.data === undefined) {
                                                 return (
                                                     <td>
@@ -1622,13 +1715,18 @@ async function getTicksTabContentsRows(data: {
                                                     </td>
                                                 );
                                             }
+                                            if (randomTickKey.data.parsed.value.tickList?.type !== "list") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = String(randomTickKey.data.parsed.value.tickList.value.value.length);
                                             return (
-                                                <td>
-                                                    {randomTickKey.data.parsed.value.tickList?.type === "list" ?
-                                                        randomTickKey.data.parsed.value.tickList.value.value.length
-                                                    :   <span style="color: red;">null</span>}
-                                                </td>
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
                                             );
+                                        }
                                         default:
                                             return (
                                                 <td>
@@ -1646,6 +1744,7 @@ async function getTicksTabContentsRows(data: {
         }
         case "simple_pendingTicks": {
             const columns = config.views.ticks.modeSettings.simple.sections.pendingTicks.columns;
+            let copyContextMenuItemValue: CopyContextMenuItemValue | null = null as CopyContextMenuItemValue | null;
             return data.pendingTickKeys.map((pendingTickKey: PendingTickKeyData): JSX.Element => {
                 function Row(): JSX.Element {
                     const [entryContextMenu_isOpen, entryContextMenu_setOpen] = useState(false);
@@ -1658,6 +1757,14 @@ async function getTicksTabContentsRows(data: {
                         //     y: event.clientY,
                         // };
                         // console.log(clickPosition);
+
+                        copyContextMenuItemValue = null;
+                        valueCopyContextItemConfiguration: if (rowRef.current && event.target !== null && event.target instanceof Element) {
+                            const containerCell: HTMLTableCellElement | null = event.target.closest("td");
+                            if (containerCell?.parentElement !== rowRef.current) break valueCopyContextItemConfiguration;
+                            if (containerCell.dataset.copyData === undefined) break valueCopyContextItemConfiguration;
+                            copyContextMenuItemValue = JSON.parse(containerCell.dataset.copyData) as CopyContextMenuItemValue;
+                        }
 
                         entryContextMenu_setAnchorPoint({ x: event.clientX, y: event.clientY });
                         entryContextMenu_setOpen(true);
@@ -1677,6 +1784,7 @@ async function getTicksTabContentsRows(data: {
                             false
                         );
                     }
+                    const rowRef: RefObject<HTMLTableRowElement> = useRef<HTMLTableRowElement>(null);
                     return (
                         <>
                             <ControlledMenu
@@ -1712,6 +1820,37 @@ async function getTicksTabContentsRows(data: {
                                 >
                                     Delete LevelDB Entry
                                 </MenuItem>
+                                {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
+                                    <MenuItem
+                                        onClick={(_event: ContextMenu_ClickEvent): void => {
+                                            // if (!(event.syntheticEvent.currentTarget instanceof HTMLLIElement)) return;
+                                            // event.syntheticEvent.currentTarget.ariaDisabled = "true";
+                                            // event.syntheticEvent.currentTarget.classList.add("szh-menu__item--disabled");
+                                            if (copyContextMenuItemValue?.value === undefined) return;
+                                            clipboard.writeText(copyContextMenuItemValue.value);
+                                            // copyContextMenuItemValue = null;
+                                        }}
+                                        disabled={copyContextMenuItemValue?.value === undefined}
+                                    >
+                                        Copy Cell Value
+                                    </MenuItem>
+                                :   null}
+                                {!!copyContextMenuItemValue?.formatOptions && (
+                                    <SubMenu label="Copy Cell Value as...">
+                                        {...copyContextMenuItemValue.formatOptions.map(
+                                            (formatOption: NonNullable<CopyContextMenuItemValue["formatOptions"]>[number]): JSX.Element => (
+                                                <MenuItem
+                                                    onClick={(_event: ContextMenu_ClickEvent): void => {
+                                                        clipboard.writeText(formatOption.value);
+                                                        copyContextMenuItemValue = null;
+                                                    }}
+                                                >
+                                                    {formatOption.label}
+                                                </MenuItem>
+                                            )
+                                        )}
+                                    </SubMenu>
+                                )}
                             </ControlledMenu>
                             <tr
                                 onDblClick={(): void => {
@@ -1736,12 +1875,24 @@ async function getTicksTabContentsRows(data: {
                                     onEntryMiddleClick(event);
                                 }}
                                 onContextMenu={onEntryRightClick}
+                                ref={rowRef}
                             >
                                 {columns.map((column: (typeof columns)[number]): JSX.Element => {
                                     switch (column) {
                                         case "DBKey":
-                                            return <td>{pendingTickKey.displayKey}</td>;
-                                        case "CurrentTick":
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            { label: "Raw key hex", value: pendingTickKey.rawKey.toString("hex") },
+                                                            { label: "Display key", value: pendingTickKey.displayKey },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {pendingTickKey.displayKey}
+                                                </td>
+                                            );
+                                        case "CurrentTick": {
                                             if (pendingTickKey.data === undefined) {
                                                 return (
                                                     <td>
@@ -1756,14 +1907,19 @@ async function getTicksTabContentsRows(data: {
                                                     </td>
                                                 );
                                             }
+                                            if (pendingTickKey.data.parsed.value.currentTick?.type !== "int") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = String(pendingTickKey.data.parsed.value.currentTick.value);
                                             return (
-                                                <td>
-                                                    {pendingTickKey.data.parsed.value.currentTick?.type === "int" ?
-                                                        pendingTickKey.data.parsed.value.currentTick.value
-                                                    :   <span style="color: red;">null</span>}
-                                                </td>
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
                                             );
-                                        case "TickCount":
+                                        }
+                                        case "TickCount": {
                                             if (pendingTickKey.data === undefined) {
                                                 return (
                                                     <td>
@@ -1778,13 +1934,18 @@ async function getTicksTabContentsRows(data: {
                                                     </td>
                                                 );
                                             }
+                                            if (pendingTickKey.data.parsed.value.tickList?.type !== "list") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = String(pendingTickKey.data.parsed.value.tickList.value.value.length);
                                             return (
-                                                <td>
-                                                    {pendingTickKey.data.parsed.value.tickList?.type === "list" ?
-                                                        pendingTickKey.data.parsed.value.tickList.value.value.length
-                                                    :   <span style="color: red;">null</span>}
-                                                </td>
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
                                             );
+                                        }
                                         default:
                                             return (
                                                 <td>
