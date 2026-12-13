@@ -13,6 +13,7 @@
 ## Additions
 
 -   Added Async Mode to the "View Files" tab ([#55](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/55)).
+-   LevelDB entries in the "Ticking Areas" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
 
 ## Removals
 

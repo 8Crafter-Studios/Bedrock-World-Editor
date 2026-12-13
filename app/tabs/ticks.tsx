@@ -509,6 +509,7 @@ async function getTicksTabContents(tab: TabManagerTab, signal: AbortSignal): Pro
                                                 <tr class="table-footer-row-page-navigation">
                                                     <td colSpan={ConfigConstants.views.Ticks.ticksTabModeToColumnIDs[sectionMode].length}>
                                                         <PageNavigation
+                                                            // BUG: The page count here only updates in async mode when rerendering this component.
                                                             totalPages={Math.ceil(getSectionEntryCounts()[index]! / 20)}
                                                             onPageChange={async (page: number): Promise<void> => {
                                                                 if (!bodyRef.current) return;
@@ -544,6 +545,7 @@ async function getTicksTabContents(tab: TabManagerTab, signal: AbortSignal): Pro
             );
         }
         async function updateTablesContents(updateMode: UpdateTablesContentsMode): Promise<void> {
+            // IDEA: Add a way to preserve current page (and use it for when deleting LevelDB entries).
             // TODO: Add an error handler to this function.
             if (!tablesContainerRef.current) return;
             if (updateMode >= 3) {
@@ -551,6 +553,7 @@ async function getTicksTabContents(tab: TabManagerTab, signal: AbortSignal): Pro
             }
             if (updateMode >= 2) {
                 await reloadKeys();
+                // BUG: This does not refresh the query variables (maybe only refresh them is there are new keys, and otherwise just remove the removed keys).
             }
             if (updateMode >= 1) {
                 mode = config.views.ticks.mode;
@@ -1481,7 +1484,7 @@ async function getTicksTabContentsRows(data: {
      * The mode of the tab.
      */
     mode: ConfigConstants.views.Ticks.TicksTabSectionMode;
-    get updateTablesContents(): ((mode: UpdateTablesContentsMode) => void) | null;
+    get updateTablesContents(): ((mode: UpdateTablesContentsMode) => Promise<void>) | null;
 }): Promise<JSX.Element[]> {
     // const columns = config
     switch (data.mode) {
@@ -1548,7 +1551,7 @@ async function getTicksTabContentsRows(data: {
                                             randomTickKey.rawKey.equals(key)
                                         );
                                         if (cachedIndex !== -1) data.tab.cachedDBKeys.RandomTicks.splice(cachedIndex, 1);
-                                        data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                        await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
                                     }}
                                 >
                                     Delete LevelDB Entry
@@ -1704,7 +1707,7 @@ async function getTicksTabContentsRows(data: {
                                             pendingTickKey.rawKey.equals(key)
                                         );
                                         if (cachedIndex !== -1) data.tab.cachedDBKeys.PendingTicks.splice(cachedIndex, 1);
-                                        data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                        await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
                                     }}
                                 >
                                     Delete LevelDB Entry

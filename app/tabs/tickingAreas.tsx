@@ -1,5 +1,5 @@
 import type { JSX, RefObject, TargetedMouseEvent } from "preact";
-import _React, { render, useEffect, useRef } from "preact/compat";
+import _React, { render, useEffect, useRef, useState } from "preact/compat";
 import {
     dimensions,
     entryContentTypeToFormatMap,
@@ -19,6 +19,8 @@ import SearchSyntaxHelpMenu from "../components/SearchSyntaxHelpMenu";
 import { viewFilesTabSearchSyntax } from "./viewFiles";
 import Notice from "../components/Notice";
 import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
+import { ControlledMenu, MenuItem, SubMenu, type ClickEvent as ContextMenu_ClickEvent } from "@szhsin/react-menu";
+import { clipboard, dialog } from "@electron/remote";
 
 /**
  * Props for the {@link TickingAreasTab} component.
@@ -242,6 +244,13 @@ interface KeyData {
         | undefined;
 }
 
+enum UpdateTablesContentsMode {
+    None = 0,
+    ReloadTablesContents = 1,
+    ReloadKeysAndTablesContents = 2,
+    ReloadAll = 3,
+}
+
 async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSignal): Promise<JSX.Element> {
     if (!tab.db) return <div>The tickingAreas sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
     if (!tab.db.isOpen() && !((await tab.awaitDBOpen) ?? true)) {
@@ -297,19 +306,23 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
             rawKeys.length >= config.asyncModeEntryThreshold ||
             Object.values(tab.cachedDBKeys!).reduce((a: number, b: Buffer[]): number => a + b.length, 0) >= config.asyncModeTotalKeyCountThreshold
         :   config.useAsyncModeInEntryViews;
-    const keys: KeyData[] = await Promise.all(
-        rawKeys.map(
-            async (key: Buffer): Promise<KeyData> => ({
-                rawKey: key,
-                displayKey: getKeyDisplayName(key),
-                data: asyncMode ? undefined : ((await NBT.parse((await tab.db!.get(key))!).catch((): null => null)) as KeyData["data"]),
-            })
-        )
-    );
+    let keys: KeyData[] = [];
+    async function reloadKeys(): Promise<void> {
+        keys = await Promise.all(
+            rawKeys.map(
+                async (key: Buffer): Promise<KeyData> => ({
+                    rawKey: key,
+                    displayKey: getKeyDisplayName(key),
+                    data: asyncMode ? undefined : ((await NBT.parse((await tab.db!.get(key))!).catch((): null => null)) as KeyData["data"]),
+                })
+            )
+        );
+    }
+    await reloadKeys();
     let targetKeys: KeyData[] = keys;
     // globalThis.a = keys;
     let mode: ConfigConstants.views.TickingAreas.TickingAreasTabMode = config.views.tickingAreas.mode;
-    let currentUpdateTablesContentsFunction: ((reloadData: boolean) => Promise<void>) | null = null;
+    let currentUpdateTablesContentsFunction: ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null = null;
     let emptyTablesContents: JSX.Element[][] =
         asyncMode ?
             [[]]
@@ -323,7 +336,7 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                             keys,
                             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                             mode: sectionID === null ? mode : `${mode}_${sectionID}`,
-                            get updateTablesContents(): ((reloadData: boolean) => Promise<void>) | null {
+                            get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
                                 return currentUpdateTablesContentsFunction;
                             },
                         })
@@ -359,7 +372,7 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                 ),
                 // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                 mode: sectionID === null ? mode : `${mode}_${sectionID}`,
-                get updateTablesContents(): ((reloadData: boolean) => Promise<void>) | null {
+                get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
                     return currentUpdateTablesContentsFunction;
                 },
             });
@@ -476,6 +489,7 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                                                 <tr class="table-footer-row-page-navigation">
                                                     <td colSpan={ConfigConstants.views.TickingAreas.tickingAreasTabModeToColumnIDs[sectionMode].length}>
                                                         <PageNavigation
+                                                            // BUG: The page count here only updates in async mode when rerendering this component.
                                                             totalPages={Math.ceil(getSectionEntryCounts()[index]! / 20)}
                                                             onPageChange={async (page: number): Promise<void> => {
                                                                 if (!bodyRef.current) return;
@@ -582,10 +596,18 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                     }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
             ),
         };
-        async function updateTablesContents(reloadData: boolean): Promise<void> {
+        async function updateTablesContents(updateMode: UpdateTablesContentsMode): Promise<void> {
+            // IDEA: Add a way to preserve current page (and use it for when deleting LevelDB entries).
             // TODO: Add an error handler to this function.
             if (!tablesContainerRef.current) return;
-            if (reloadData) {
+            if (updateMode >= 3) {
+                await tab.refreshCachedDBKeys();
+            }
+            if (updateMode >= 2) {
+                await reloadKeys();
+                // BUG: This does not refresh the query variables (maybe only refresh them is there are new keys, and otherwise just remove the removed keys).
+            }
+            if (updateMode >= 1) {
                 mode = config.views.tickingAreas.mode;
                 console.debug(query);
                 if (asyncMode) {
@@ -634,7 +656,7 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                                         :   keys,
                                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                                     mode: sectionID === null ? mode : `${mode}_${sectionID}`,
-                                    get updateTablesContents(): ((reloadData: boolean) => Promise<void>) | null {
+                                    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
                                         return currentUpdateTablesContentsFunction;
                                     },
                                 })
@@ -649,11 +671,11 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
         currentUpdateTablesContentsFunction = updateTablesContents;
         useEffect((): (() => void) => {
             function onModeChanged(): void {
-                void updateTablesContents(true);
+                void updateTablesContents(UpdateTablesContentsMode.ReloadTablesContents);
             }
             function onSimpleModeColumnsChanged(): void {
                 if (mode !== "simple") return;
-                void updateTablesContents(false);
+                void updateTablesContents(UpdateTablesContentsMode.None);
             }
             config.on("settingChanged:views.tickingAreas.mode", onModeChanged);
             config.on("settingChanged:views.tickingAreas.modeSettings.simple.columns", onSimpleModeColumnsChanged);
@@ -966,7 +988,7 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
                                     render(null, tablesContainerRef.current);
                                     render(<LoadingScreenContents messageContainerRef={loadingScreenMessageContainerRef} />, tablesContainerRef.current);
                                 }
-                                void updateTablesContents(true);
+                                void updateTablesContents(UpdateTablesContentsMode.ReloadTablesContents);
                             } catch (e) {
                                 if (e instanceof Error && e.message === "Error to return but already handled.") return;
                                 throw e;
@@ -1016,6 +1038,41 @@ async function getTickingAreasTabContents(tab: TabManagerTab, signal: AbortSigna
     return <Contents />;
 }
 
+type CopyContextMenuItemValue =
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value: string;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions?: undefined;
+      }
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value?: string | undefined;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions: {
+              /**
+               * The option label.
+               */
+              label: string;
+              /**
+               * The value to copy when the option is selected.
+               */
+              value: string;
+          }[];
+      };
+
 // eslint-disable-next-line @typescript-eslint/require-await -- TEMP
 async function getTickingAreasTabContentsRows(data: {
     /**
@@ -1030,261 +1087,455 @@ async function getTickingAreasTabContentsRows(data: {
      * The mode of the tab.
      */
     mode: ConfigConstants.views.TickingAreas.TickingAreasTabSectionMode;
-    get updateTablesContents(): ((reloadData: boolean) => Promise<void>) | null; // TODO
+    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null; // TODO
 }): Promise<JSX.Element[]> {
     // const columns = config
     switch (data.mode) {
         case "simple": {
             const columns = config.views.tickingAreas.modeSettings.simple.columns;
             return data.keys.map((key: KeyData): JSX.Element => {
-                function onEntryMiddleClick(_event: TargetedMouseEvent<HTMLTableRowElement>): void {
-                    data.tab.openTab(
-                        {
-                            contentType: "TickingArea",
-                            icon: "auto",
-                            name: key.displayKey,
-                            parentTab: data.tab,
-                            target: {
-                                type: "LevelDBEntry",
-                                key: key.rawKey,
+                let copyContextMenuItemValue: CopyContextMenuItemValue | null = null as CopyContextMenuItemValue | null;
+                function Row(): JSX.Element {
+                    const [entryContextMenu_isOpen, entryContextMenu_setOpen] = useState(false);
+                    const [entryContextMenu_anchorPoint, entryContextMenu_setAnchorPoint] = useState({ x: 0, y: 0 });
+                    function onEntryRightClick(event: JSX.TargetedMouseEvent<HTMLTableRowElement>): void {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        // const clickPosition: { x: number; y: number } = {
+                        //     x: event.clientX,
+                        //     y: event.clientY,
+                        // };
+                        // console.log(clickPosition);
+
+                        copyContextMenuItemValue = null;
+                        valueCopyContextItemConfiguration: if (rowRef.current && event.target !== null && event.target instanceof Element) {
+                            const containerCell: HTMLTableCellElement | null = event.target.closest("td");
+                            if (containerCell?.parentElement !== rowRef.current) break valueCopyContextItemConfiguration;
+                            if (containerCell.dataset.copyData === undefined) break valueCopyContextItemConfiguration;
+                            copyContextMenuItemValue = JSON.parse(containerCell.dataset.copyData) as CopyContextMenuItemValue;
+                        }
+
+                        entryContextMenu_setAnchorPoint({ x: event.clientX, y: event.clientY });
+                        entryContextMenu_setOpen(true);
+                    }
+                    function onEntryMiddleClick(_event: TargetedMouseEvent<HTMLTableRowElement>): void {
+                        data.tab.openTab(
+                            {
+                                contentType: "TickingArea",
+                                icon: "auto",
+                                name: key.displayKey,
+                                parentTab: data.tab,
+                                target: {
+                                    type: "LevelDBEntry",
+                                    key: key.rawKey,
+                                },
                             },
-                        },
-                        false
-                    );
+                            false
+                        );
+                    }
+                    const rowRef: RefObject<HTMLTableRowElement> = useRef<HTMLTableRowElement>(null);
+                    try {
+                        return (
+                            <>
+                                <ControlledMenu
+                                    anchorPoint={entryContextMenu_anchorPoint}
+                                    state={entryContextMenu_isOpen ? "open" : "closed"}
+                                    direction="right"
+                                    onClose={(): void => void entryContextMenu_setOpen(false)}
+                                >
+                                    <MenuItem
+                                        onClick={async (): Promise<void> => {
+                                            if (!data.tab.db) return;
+                                            if (!data.tab.db.isOpen()) return;
+                                            if (!data.tab.cachedDBKeys) return;
+                                            const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
+                                            if (!deletionSuccess) {
+                                                await dialog.showMessageBox({
+                                                    type: "error",
+                                                    title: "Error",
+                                                    message: "Something went wrong while deleting the entry.",
+                                                    buttons: ["OK"],
+                                                    noLink: true,
+                                                });
+                                                return;
+                                            }
+                                            data.tab.setLevelDBIsModified();
+                                            const cachedIndex: number = data.tab.cachedDBKeys.TickingArea.findIndex((k: Buffer): boolean =>
+                                                key.rawKey.equals(k)
+                                            );
+                                            if (cachedIndex !== -1) data.tab.cachedDBKeys.TickingArea.splice(cachedIndex, 1);
+                                            await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                        }}
+                                    >
+                                        Delete LevelDB Entry
+                                    </MenuItem>
+                                    {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
+                                        <MenuItem
+                                            onClick={(_event: ContextMenu_ClickEvent): void => {
+                                                // if (!(event.syntheticEvent.currentTarget instanceof HTMLLIElement)) return;
+                                                // event.syntheticEvent.currentTarget.ariaDisabled = "true";
+                                                // event.syntheticEvent.currentTarget.classList.add("szh-menu__item--disabled");
+                                                if (copyContextMenuItemValue?.value === undefined) return;
+                                                clipboard.writeText(copyContextMenuItemValue.value);
+                                                // copyContextMenuItemValue = null;
+                                            }}
+                                            disabled={copyContextMenuItemValue?.value === undefined}
+                                        >
+                                            Copy Cell Value
+                                        </MenuItem>
+                                    :   null}
+                                    {!!copyContextMenuItemValue?.formatOptions && (
+                                        <SubMenu label="Copy Cell Value as...">
+                                            {...copyContextMenuItemValue.formatOptions.map(
+                                                (formatOption: NonNullable<CopyContextMenuItemValue["formatOptions"]>[number]): JSX.Element => (
+                                                    <MenuItem
+                                                        onClick={(_event: ContextMenu_ClickEvent): void => {
+                                                            clipboard.writeText(formatOption.value);
+                                                            copyContextMenuItemValue = null;
+                                                        }}
+                                                    >
+                                                        {formatOption.label}
+                                                    </MenuItem>
+                                                )
+                                            )}
+                                        </SubMenu>
+                                    )}
+                                </ControlledMenu>
+                                <tr
+                                    data-key={key.rawKey}
+                                    onDblClick={(): void => {
+                                        data.tab.openTab({
+                                            contentType: "TickingArea",
+                                            icon: "auto",
+                                            name: key.displayKey,
+                                            parentTab: data.tab,
+                                            target: {
+                                                type: "LevelDBEntry",
+                                                key: key.rawKey,
+                                            },
+                                        });
+                                    }}
+                                    onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                        // Treat Alt+Click as a middle click.
+                                        if (!event.altKey) return;
+                                        onEntryMiddleClick(event);
+                                    }}
+                                    onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                        if (event.button !== 1) return;
+                                        onEntryMiddleClick(event);
+                                    }}
+                                    onContextMenu={onEntryRightClick}
+                                    ref={rowRef}
+                                >
+                                    {columns.map((column: (typeof columns)[number]): JSX.Element => {
+                                        switch (column) {
+                                            case "DBKey":
+                                                return (
+                                                    <td
+                                                        data-copy-data={JSON.stringify({
+                                                            formatOptions: [
+                                                                { label: "Raw key hex", value: key.rawKey.toString("hex") },
+                                                                { label: "Display key", value: key.displayKey },
+                                                            ],
+                                                        } satisfies CopyContextMenuItemValue)}
+                                                    >
+                                                        {key.displayKey}
+                                                    </td>
+                                                );
+                                            case "EntityID": {
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.EntityId?.type !== "long") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                const cellValue: string = String(toLong(key.data.parsed.value.EntityId.value));
+                                                return (
+                                                    <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>
+                                                        {cellValue}
+                                                    </td>
+                                                );
+                                            }
+                                            case "Dimension": {
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.Dimension?.type !== "int") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                const cellValue: string = String(
+                                                    dimensions[key.data.parsed.value.Dimension.value] ?? key.data.parsed.value.Dimension.value
+                                                );
+                                                return (
+                                                    <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>
+                                                        {cellValue}
+                                                    </td>
+                                                );
+                                            }
+                                            case "From":
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.MinX?.type !== "int" || key.data.parsed.value.MinZ?.type !== "int") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                return (
+                                                    <td
+                                                        data-copy-data={JSON.stringify({
+                                                            formatOptions: [
+                                                                {
+                                                                    label: "X Z",
+                                                                    value: [key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
+                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .join(" "),
+                                                                },
+                                                                {
+                                                                    label: "X,Z",
+                                                                    value: [key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
+                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .join(","),
+                                                                },
+                                                            ],
+                                                        } satisfies CopyContextMenuItemValue)}
+                                                    >
+                                                        {[key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
+                                                            .map((v: number): string => v.toFixed(0))
+                                                            .join(",")}
+                                                    </td>
+                                                );
+                                            case "To":
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.MaxX?.type !== "int" || key.data.parsed.value.MaxZ?.type !== "int") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                return (
+                                                    <td
+                                                        data-copy-data={JSON.stringify({
+                                                            formatOptions: [
+                                                                {
+                                                                    label: "X Z",
+                                                                    value: [key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
+                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .join(" "),
+                                                                },
+                                                                {
+                                                                    label: "X,Z",
+                                                                    value: [key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
+                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .join(","),
+                                                                },
+                                                            ],
+                                                        } satisfies CopyContextMenuItemValue)}
+                                                    >
+                                                        {[key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
+                                                            .map((v: number): string => v.toFixed(0))
+                                                            .join(",")}
+                                                    </td>
+                                                );
+                                            case "IsCircle":
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.IsCircle?.type !== "byte") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                return (
+                                                    <td
+                                                        data-copy-data={JSON.stringify({
+                                                            value: String(
+                                                                key.data.parsed.value.IsCircle.value === 1 ? true
+                                                                : key.data.parsed.value.IsCircle.value === 0 ? false
+                                                                : key.data.parsed.value.IsCircle.value
+                                                            ),
+                                                        } satisfies CopyContextMenuItemValue)}
+                                                    >
+                                                        {key.data.parsed.value.IsCircle.value === 1 ?
+                                                            <span style="color: #5F5;">True</span>
+                                                        : key.data.parsed.value.IsCircle.value === 0 ?
+                                                            <span style="color: #F55;">False</span>
+                                                        :   <span style="color: #FA5;">{key.data.parsed.value.IsCircle.value}</span>}
+                                                    </td>
+                                                );
+                                            case "MaxDistToPlayers": {
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.MaxDistToPlayers?.type !== "float") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                const cellValue: string = String(key.data.parsed.value.MaxDistToPlayers.value);
+                                                return (
+                                                    <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>
+                                                        {cellValue}
+                                                    </td>
+                                                );
+                                            }
+                                            case "Name": {
+                                                if (key.data === undefined) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: yellow;">Loading...</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data === null) {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">N/A</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                if (key.data.parsed.value.Name?.type !== "string") {
+                                                    return (
+                                                        <td>
+                                                            <span style="color: red;">null</span>
+                                                        </td>
+                                                    );
+                                                }
+                                                const cellValue: string = key.data.parsed.value.Name.value;
+                                                return (
+                                                    <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>
+                                                        {cellValue}
+                                                    </td>
+                                                );
+                                            }
+                                            default:
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">ERROR: MISSING COLUMN HANDLER</span>
+                                                    </td>
+                                                );
+                                        }
+                                    })}
+                                </tr>
+                            </>
+                        );
+                    } catch (e) {
+                        console.error(e);
+                        return (
+                            <tr
+                                data-key={key.rawKey}
+                                onDblClick={(): void => {
+                                    data.tab.openTab({
+                                        contentType: "TickingArea",
+                                        icon: "auto",
+                                        name: key.displayKey,
+                                        parentTab: data.tab,
+                                        target: {
+                                            type: "LevelDBEntry",
+                                            key: key.rawKey,
+                                        },
+                                    });
+                                }}
+                                onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                    // Treat Alt+Click as a middle click.
+                                    if (!event.altKey) return;
+                                    onEntryMiddleClick(event);
+                                }}
+                                onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                    if (event.button !== 1) return;
+                                    onEntryMiddleClick(event);
+                                }}
+                                onContextMenu={onEntryRightClick}
+                            >
+                                <td style={{ color: "red" }}>{e as any}</td>
+                            </tr>
+                        );
+                    }
                 }
-                try {
-                    return (
-                        <tr
-                            data-key={key.rawKey}
-                            onDblClick={(): void => {
-                                data.tab.openTab({
-                                    contentType: "TickingArea",
-                                    icon: "auto",
-                                    name: key.displayKey,
-                                    parentTab: data.tab,
-                                    target: {
-                                        type: "LevelDBEntry",
-                                        key: key.rawKey,
-                                    },
-                                });
-                            }}
-                            onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                                // Treat Alt+Click as a middle click.
-                                if (!event.altKey) return;
-                                onEntryMiddleClick(event);
-                            }}
-                            onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                                if (event.button !== 1) return;
-                                onEntryMiddleClick(event);
-                            }}
-                        >
-                            {columns.map((column: (typeof columns)[number]): JSX.Element => {
-                                switch (column) {
-                                    case "DBKey":
-                                        return <td>{key.displayKey}</td>;
-                                    case "EntityID":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.EntityId?.type === "long" ?
-                                                    toLong(key.data.parsed.value.EntityId.value)
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "Dimension":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.Dimension?.type === "int" ?
-                                                    (dimensions[key.data.parsed.value.Dimension.value] ?? key.data.parsed.value.Dimension.value)
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "From":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.MinX?.type === "int" && key.data.parsed.value.MinZ?.type === "int" ?
-                                                    [key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
-                                                        .map((v: number): string => v.toFixed(0))
-                                                        .join(",")
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "To":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.MaxX?.type === "int" && key.data.parsed.value.MaxZ?.type === "int" ?
-                                                    [key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
-                                                        .map((v: number): string => v.toFixed(0))
-                                                        .join(",")
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "IsCircle":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.IsCircle?.type === "byte" ?
-                                                    key.data.parsed.value.IsCircle.value === 1 ?
-                                                        <span style="color: #5F5;">True</span>
-                                                    : key.data.parsed.value.IsCircle.value === 0 ?
-                                                        <span style="color: #F55;">False</span>
-                                                    :   <span style="color: #FA5;">{key.data.parsed.value.IsCircle.value}</span>
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "MaxDistToPlayers":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.MaxDistToPlayers?.type === "float" ?
-                                                    key.data.parsed.value.MaxDistToPlayers.value
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    case "Name":
-                                        if (key.data === undefined) {
-                                            return (
-                                                <td>
-                                                    <span style="color: yellow;">Loading...</span>
-                                                </td>
-                                            );
-                                        }
-                                        if (key.data === null) {
-                                            return (
-                                                <td>
-                                                    <span style="color: red;">N/A</span>
-                                                </td>
-                                            );
-                                        }
-                                        return (
-                                            <td>
-                                                {key.data.parsed.value.Name?.type === "string" ?
-                                                    key.data.parsed.value.Name.value
-                                                :   <span style="color: red;">null</span>}
-                                            </td>
-                                        );
-                                    default:
-                                        return (
-                                            <td>
-                                                <span style="color: red;">ERROR: MISSING COLUMN HANDLER</span>
-                                            </td>
-                                        );
-                                }
-                            })}
-                        </tr>
-                    );
-                } catch (e) {
-                    console.error(e);
-                    return (
-                        <tr
-                            data-key={key.rawKey}
-                            onDblClick={(): void => {
-                                data.tab.openTab({
-                                    contentType: "TickingArea",
-                                    icon: "auto",
-                                    name: key.displayKey,
-                                    parentTab: data.tab,
-                                    target: {
-                                        type: "LevelDBEntry",
-                                        key: key.rawKey,
-                                    },
-                                });
-                            }}
-                            onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                                // Treat Alt+Click as a middle click.
-                                if (!event.altKey) return;
-                                onEntryMiddleClick(event);
-                            }}
-                            onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                                if (event.button !== 1) return;
-                                onEntryMiddleClick(event);
-                            }}
-                        >
-                            <td style={{ color: "red" }}>{e as any}</td>
-                        </tr>
-                    );
-                }
+                return <Row />;
             });
         }
         // TODO: Maybe add an error message here?
