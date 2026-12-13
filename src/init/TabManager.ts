@@ -4018,7 +4018,7 @@ namespace exports {
                         // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- This is for documentation purposes.
                         value: unknown | (AsyncMode extends true ? () => unknown | Promise<unknown> : never);
                         data?: unknown;
-                        searchableContents?: string[];
+                        searchableContents?: string[] | (AsyncMode extends true ? () => string[] | Promise<string[]> : () => string[]);
                         customDataFields?: Record<
                             string,
                             | string
@@ -4035,7 +4035,7 @@ namespace exports {
                         valueType?: undefined;
                         value?: undefined;
                         data?: unknown;
-                        searchableContents?: string[];
+                        searchableContents?: string[] | (AsyncMode extends true ? () => string[] | Promise<string[]> : () => string[]);
                         customDataFields?: Record<
                             string,
                             | string
@@ -4213,7 +4213,7 @@ namespace exports {
                           contentType: MCEntryContentType;
                       }
               >
-            | (YU extends true ? undefined : never),
+            | (YU extends true ? number | undefined : never),
             void
         > {
             if (!query.searchTargets) {
@@ -4241,9 +4241,19 @@ namespace exports {
                             !query.excludeContentTypes?.includes(contentType) && (query.contentTypes ? query.contentTypes.includes(contentType) : true)
                     )
                     .flatMap(([contentType, keys]) => keys.map((key) => ({ key, contentType, displayKey: getKeyDisplayName(key) })));
+            if (yieldUndefined) {
+                const filteredResultsCount: number =
+                    (query.searchTargets?.length ?? Object.values(this.tab.cachedDBKeys!).reduce((p: number, v: Buffer[]): number => p + v.length, 0)) -
+                    searchTargets.length;
+                if (filteredResultsCount > 1) yield filteredResultsCount as never;
+                else if (filteredResultsCount === 1) yield undefined!;
+            }
             // console.log(5);
             searchLoop: for (const searchTarget of searchTargets) {
-                const searchableContents: string[] = searchTarget.searchableContents ?? [searchTarget.displayKey];
+                const searchableContents: string[] =
+                    searchTarget.searchableContents instanceof Function ?
+                        searchTarget.searchableContents()
+                    :   (searchTarget.searchableContents ?? [searchTarget.displayKey]);
                 if (query.displayKeyContents) {
                     const caseSensitive: boolean = query.displayKeyContents.caseSensitive ?? false;
                     const displayKey: string =
@@ -4517,7 +4527,7 @@ namespace exports {
                           contentType: MCEntryContentType;
                       }
               >
-            | (YU extends true ? undefined : never),
+            | (YU extends true ? number | undefined : never),
             void
         > {
             if (!query.searchTargets) {
@@ -4545,9 +4555,19 @@ namespace exports {
                             !query.excludeContentTypes?.includes(contentType) && (query.contentTypes ? query.contentTypes.includes(contentType) : true)
                     )
                     .flatMap(([contentType, keys]) => keys.map((key) => ({ key, contentType, displayKey: getKeyDisplayName(key) })));
+            if (yieldUndefined) {
+                const filteredResultsCount: number =
+                    (query.searchTargets?.length ?? Object.values(this.tab.cachedDBKeys!).reduce((p: number, v: Buffer[]): number => p + v.length, 0)) -
+                    searchTargets.length;
+                if (filteredResultsCount > 1) yield filteredResultsCount as never;
+                else if (filteredResultsCount === 1) yield undefined!;
+            }
             // console.log(5);
             searchLoop: for (const searchTarget of searchTargets) {
-                const searchableContents: string[] = searchTarget.searchableContents ?? [searchTarget.displayKey];
+                const searchableContents: string[] =
+                    searchTarget.searchableContents instanceof Function ?
+                        await searchTarget.searchableContents()
+                    :   (searchTarget.searchableContents ?? [searchTarget.displayKey]);
                 if (query.displayKeyContents) {
                     const caseSensitive: boolean = query.displayKeyContents.caseSensitive ?? false;
                     const displayKey: string =

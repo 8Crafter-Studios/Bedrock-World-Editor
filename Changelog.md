@@ -4,6 +4,17 @@
 
 -   Windows builds are now code signed. -->
 
+# v1.0.0-beta.46
+
+## Critical Fixes
+
+-   Fixed a bug where the search loading screen blocked input in many left sidebar tabs, forcing users to wait for the loading to finish.
+
+## Fixes
+
+-   Fixed the search loading screen being offcenetered in many left sidebar tabs. 
+-   The search progress of the left sidebar tabs now accounts for entries skipped by the content type filters.
+
 # v1.0.0-beta.45
 
 ## Additions

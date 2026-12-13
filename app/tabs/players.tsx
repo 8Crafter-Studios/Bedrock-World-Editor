@@ -1816,12 +1816,7 @@ async function getPlayersTabContents(tab: TabManagerTab, signal: AbortSignal): P
                                 if (searchRefs.searchTextBox.current) searchRefs.searchTextBox.current.blur();
                                 if (tablesContainerRef.current) {
                                     render(null, tablesContainerRef.current);
-                                    render(
-                                        <div style="width: 100%; height: 100%; position: fixed; bottom: 0; left: 0; display: flex; flex-direction: row; overflow: auto;">
-                                            <LoadingScreenContents messageContainerRef={loadingScreenMessageContainerRef} />
-                                        </div>,
-                                        tablesContainerRef.current
-                                    );
+                                    render(<LoadingScreenContents messageContainerRef={loadingScreenMessageContainerRef} />, tablesContainerRef.current);
                                 }
                                 void updateTablesContents(true);
                             } catch (e) {
@@ -1864,7 +1859,7 @@ async function getPlayersTabContents(tab: TabManagerTab, signal: AbortSignal): P
                     </button>
                     <div class="search-text-box-error-popup" ref={searchRefs.searchTextBoxErrorPopup}></div>
                 </div>
-                <div style="display: flex; flex-direction: column;" ref={tablesContainerRef}>
+                <div class="fill-available-when-contains-loading-screen" style="display: flex; flex-direction: column;" ref={tablesContainerRef}>
                     <TablesContents />
                 </div>
                 {(hasLevelDBOpenFailure || tab.corruptedDBError) && <LevelDBFailureNotice />}
