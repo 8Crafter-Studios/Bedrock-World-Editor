@@ -593,6 +593,12 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
             });
         }
     }
+    const asyncMode: boolean =
+        "__FORCE_ASYNC_KEY_MODE__" in window ? !!window.__FORCE_ASYNC_KEY_MODE__
+        : config.useAsyncModeInEntryViews === "auto" ?
+            Math.max(leveldbKeys.length, fileKeys.length) >= config.asyncModeEntryThreshold ||
+            Object.values(tab.cachedDBKeys!).reduce((a: number, b: Buffer[]): number => a + b.length, 0) >= config.asyncModeTotalKeyCountThreshold
+        :   config.useAsyncModeInEntryViews;
     let mode: ConfigConstants.views.ViewFiles.ViewFilesTabMode =
         tab.db ?
             tab.type === "leveldb" ?
@@ -694,6 +700,131 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
             },
         }),
     ];
+    async function getKeyValue(this: void, key: LevelDBKeyData | FileKeyData): Promise<unknown> {
+        valueTypeSwitcher: switch (key.valueType?.type) {
+            case "UTF-8": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data?.toString("utf-8") ?? undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "SNBT": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data?.toString("utf-8") ?? undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "ASCII": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data?.toString("ascii") ?? undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "binary":
+            case "binaryPlainText": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data?.toString("binary") ?? undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "NBT": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data !== null ?
+                            await NBT.parse(
+                                data,
+                                !key.valueType.format ? "little"
+                                : key.valueType.format === "LE" ? "little"
+                                : key.valueType.format === "BE" ? "big"
+                                : key.valueType.format === "LEV" ? "littleVarint"
+                                : "little"
+                            )
+                        :   null;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "JSON": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data ? JSON.parse(data.toString("utf-8")) : undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "JSONC": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data ? commentJSON.parse(data.toString("utf-8")) : undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "int": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data ? BigInt(`0x${data.slice(0, key.valueType.bytes).toString("hex")}`).toString(10) : undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "hex": {
+                try {
+                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                    return data ? data.toString("hex") : undefined;
+                } catch (e) {
+                    console.error(e);
+                }
+                break;
+            }
+            case "custom": {
+                switch (key.valueType.resultType) {
+                    case "JSONNBT":
+                    case "SNBT": {
+                        try {
+                            const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                            return data !== null ? await key.valueType.parse(data) : null;
+                        } catch (e) {
+                            console.error(e);
+                        }
+                        break valueTypeSwitcher;
+                    }
+                    case "buffer":
+                    case "unknown":
+                        break valueTypeSwitcher;
+                    default:
+                        console.error(
+                            new Error(`Unknown custom value type: ${(key.valueType as Extract<EntryContentTypeFormatData, { type: "custom" }>).resultType}`),
+                            key
+                        );
+                        break valueTypeSwitcher;
+                }
+            }
+            case "unknown": {
+                break;
+            }
+            default:
+                console.error(new Error(`Unknown value type: ${(key.valueType as EntryContentTypeFormatData)?.type as string}`), key);
+                break;
+        }
+        return null;
+    }
     function Contents(): JSX.Element {
         const tablesContainerRef: RefObject<HTMLTableElement> = useRef<HTMLTableElement>(null);
         const loadingScreenMessageContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
@@ -793,7 +924,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                 </>
             );
         }
-        const query: Omit<TabManagerTab_LevelDBSearchQuery, "searchTargets"> & {
+        const query: Omit<TabManagerTab_LevelDBSearchQuery<true>, "searchTargets"> & {
             searchTargets:
                 | (
                       | {
@@ -801,7 +932,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                             displayKey: string;
                             contentType: MCDBEntryContentType;
                             data: LevelDBKeyData;
-                            searchableContents: string[];
+                            searchableContents: string[] | (() => Promise<string[]>);
                         }
                       | {
                             key: Buffer<ArrayBufferLike>;
@@ -810,7 +941,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                             valueType: EntryContentTypeFormatData;
                             contentType: MCDBEntryContentType;
                             data: LevelDBKeyData;
-                            searchableContents: string[];
+                            searchableContents: string[] | (() => Promise<string[]>);
                         }
                   )[]
                 | (
@@ -819,7 +950,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                             displayKey: string;
                             contentType: MCFileEntryContentType;
                             data: FileKeyData;
-                            searchableContents: string[];
+                            searchableContents: string[] | (() => Promise<string[]>);
                         }
                       | {
                             key: Buffer<ArrayBufferLike>;
@@ -828,7 +959,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                             valueType: EntryContentTypeFormatData;
                             contentType: MCFileEntryContentType;
                             data: FileKeyData;
-                            searchableContents: string[];
+                            searchableContents: string[] | (() => Promise<string[]>);
                         }
                   )[];
         } = {
@@ -841,10 +972,16 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                 displayKey: key.displayKey,
                                 // value: key.data,
                                 // valueType: entryContentTypeToFormatMap.ActorPrefix,
+                                ...(asyncMode ?
+                                    {
+                                        value: getKeyValue.bind(void 0, key),
+                                        valueType: key.valueType,
+                                    }
+                                :   {}),
                                 contentType: key.contentType,
                                 data: key,
                                 searchableContents: [key.displayKey],
-                            }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                            }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                     )
                 :   fileKeys.map(
                         (key: FileKeyData) =>
@@ -853,10 +990,16 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                 displayKey: key.displayKey,
                                 // value: key.data,
                                 // valueType: entryContentTypeToFormatMap.ActorPrefix,
+                                ...(asyncMode ?
+                                    {
+                                        value: getKeyValue.bind(void 0, key),
+                                        valueType: key.valueType,
+                                    }
+                                :   {}),
                                 contentType: key.contentType,
                                 data: key,
                                 searchableContents: [key.displayKey],
-                            }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                            }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                     ),
         };
         async function updateTablesContents(reloadData: boolean): Promise<void> {
@@ -893,161 +1036,163 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                     (query.contentsStringContents?.noneOf && query.contentsStringContents?.noneOf.length > 0)
                 );
                 if (!keyValuesLoaded[mode] && (hasNBTContentsQuery || hasGenericContentsQuery)) {
-                    let i: number = 0;
-                    let t: number = Date.now();
-                    for (const key of mode === "files" ? fileKeys : leveldbKeys) {
-                        i++;
-                        if (t + 10 < Date.now()) {
-                            t = Date.now();
-                            if (loadingScreenMessageContainerRef.current) {
-                                loadingScreenMessageContainerRef.current.textContent = `Reading ${
-                                    hasGenericContentsQuery ?
-                                        mode === "files" ?
-                                            "files"
-                                        :   "LevelDB entry"
-                                    :   "NBT"
-                                } data: ${i}/${leveldbKeys.length}...`;
-                            }
-                        }
-                        if (key.value !== undefined) continue;
-                        if (query.contentTypes && !query.contentTypes.includes(key.contentType)) continue;
-                        if (query.excludeContentTypes?.includes(key.contentType)) continue;
-                        valueTypeSwitcher: switch (key.valueType?.type) {
-                            case "UTF-8": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data?.toString("utf-8") ?? undefined;
-                                } catch (e) {
-                                    console.error(e);
+                    if (!asyncMode) {
+                        let i: number = 0;
+                        let t: number = Date.now();
+                        for (const key of mode === "files" ? fileKeys : leveldbKeys) {
+                            i++;
+                            if (t + 10 < Date.now()) {
+                                t = Date.now();
+                                if (loadingScreenMessageContainerRef.current) {
+                                    loadingScreenMessageContainerRef.current.textContent = `Reading ${
+                                        hasGenericContentsQuery ?
+                                            mode === "files" ?
+                                                "files"
+                                            :   "LevelDB entry"
+                                        :   "NBT"
+                                    } data: ${i}/${leveldbKeys.length}...`;
                                 }
-                                break;
                             }
-                            case "SNBT": {
-                                if (!hasNBTContentsQuery) break;
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data?.toString("utf-8") ?? undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "ASCII": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data?.toString("ascii") ?? undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "binary":
-                            case "binaryPlainText": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data?.toString("binary") ?? undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "NBT": {
-                                if (!hasNBTContentsQuery) break;
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value =
-                                        data !== null ?
-                                            await NBT.parse(
-                                                data,
-                                                !key.valueType.format ? "little"
-                                                : key.valueType.format === "LE" ? "little"
-                                                : key.valueType.format === "BE" ? "big"
-                                                : key.valueType.format === "LEV" ? "littleVarint"
-                                                : "little"
-                                            )
-                                        :   null;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "JSON": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data ? (JSON.parse(data.toString("utf-8")) as unknown) : undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "JSONC": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data ? (commentJSON.parse(data.toString("utf-8")) as unknown) : undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "int": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data ? BigInt(`0x${data.slice(0, key.valueType.bytes).toString("hex")}`).toString(10) : undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "hex": {
-                                try {
-                                    const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                    key.value = data ? data.toString("hex") : undefined;
-                                } catch (e) {
-                                    console.error(e);
-                                }
-                                break;
-                            }
-                            case "custom": {
-                                switch (key.valueType.resultType) {
-                                    case "JSONNBT":
-                                    case "SNBT": {
-                                        if (!hasNBTContentsQuery) break valueTypeSwitcher;
-                                        try {
-                                            const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
-                                            key.value = data !== null ? await key.valueType.parse(data) : null;
-                                        } catch (e) {
-                                            console.error(e);
-                                        }
-                                        break valueTypeSwitcher;
+                            if (key.value !== undefined) continue;
+                            if (query.contentTypes && !query.contentTypes.includes(key.contentType)) continue;
+                            if (query.excludeContentTypes?.includes(key.contentType)) continue;
+                            valueTypeSwitcher: switch (key.valueType?.type) {
+                                case "UTF-8": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data?.toString("utf-8") ?? undefined;
+                                    } catch (e) {
+                                        console.error(e);
                                     }
-                                    case "buffer":
-                                    case "unknown":
-                                        break valueTypeSwitcher;
-                                    default:
-                                        console.error(
-                                            new Error(
-                                                `Unknown custom value type: ${(key.valueType as Extract<EntryContentTypeFormatData, { type: "custom" }>).resultType}`
-                                            ),
-                                            key
-                                        );
-                                        break valueTypeSwitcher;
+                                    break;
                                 }
+                                case "SNBT": {
+                                    if (!hasNBTContentsQuery) break;
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data?.toString("utf-8") ?? undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "ASCII": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data?.toString("ascii") ?? undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "binary":
+                                case "binaryPlainText": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data?.toString("binary") ?? undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "NBT": {
+                                    if (!hasNBTContentsQuery) break;
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value =
+                                            data !== null ?
+                                                await NBT.parse(
+                                                    data,
+                                                    !key.valueType.format ? "little"
+                                                    : key.valueType.format === "LE" ? "little"
+                                                    : key.valueType.format === "BE" ? "big"
+                                                    : key.valueType.format === "LEV" ? "littleVarint"
+                                                    : "little"
+                                                )
+                                            :   null;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "JSON": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data ? (JSON.parse(data.toString("utf-8")) as unknown) : undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "JSONC": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data ? (commentJSON.parse(data.toString("utf-8")) as unknown) : undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "int": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data ? BigInt(`0x${data.slice(0, key.valueType.bytes).toString("hex")}`).toString(10) : undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "hex": {
+                                    try {
+                                        const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                        key.value = data ? data.toString("hex") : undefined;
+                                    } catch (e) {
+                                        console.error(e);
+                                    }
+                                    break;
+                                }
+                                case "custom": {
+                                    switch (key.valueType.resultType) {
+                                        case "JSONNBT":
+                                        case "SNBT": {
+                                            if (!hasNBTContentsQuery) break valueTypeSwitcher;
+                                            try {
+                                                const data = await ("file" in key ? readFile(path.join(tab.path, key.file)) : tab.db!.get(key.rawKey));
+                                                key.value = data !== null ? await key.valueType.parse(data) : null;
+                                            } catch (e) {
+                                                console.error(e);
+                                            }
+                                            break valueTypeSwitcher;
+                                        }
+                                        case "buffer":
+                                        case "unknown":
+                                            break valueTypeSwitcher;
+                                        default:
+                                            console.error(
+                                                new Error(
+                                                    `Unknown custom value type: ${(key.valueType as Extract<EntryContentTypeFormatData, { type: "custom" }>).resultType}`
+                                                ),
+                                                key
+                                            );
+                                            break valueTypeSwitcher;
+                                    }
+                                }
+                                case "unknown": {
+                                    break;
+                                }
+                                default:
+                                    console.error(new Error(`Unknown value type: ${(key.valueType as EntryContentTypeFormatData)?.type as string}`), key);
+                                    break;
                             }
-                            case "unknown": {
-                                break;
-                            }
-                            default:
-                                console.error(new Error(`Unknown value type: ${(key.valueType as EntryContentTypeFormatData)?.type as string}`), key);
-                                break;
                         }
-                    }
-                    if (
-                        (!query.contentTypes || query.contentTypes.length === 0) &&
-                        (!query.excludeContentTypes || query.excludeContentTypes.length === 0) &&
-                        hasNBTContentsQuery
-                    ) {
-                        keyValuesLoaded[mode] = true;
-                    }
+                        if (
+                            (!query.contentTypes || query.contentTypes.length === 0) &&
+                            (!query.excludeContentTypes || query.excludeContentTypes.length === 0) &&
+                            hasNBTContentsQuery
+                        ) {
+                            keyValuesLoaded[mode] = true;
+                        }
+                    } else keyValuesLoaded[mode] = true;
                     query.searchTargets =
                         mode === "leveldb" ?
                             leveldbKeys.map(
@@ -1055,45 +1200,77 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                     ({
                                         key: key.rawKey,
                                         displayKey: key.displayKey,
-                                        value: key.value!,
+                                        value: asyncMode ? getKeyValue.bind(void 0, key) : key.value!,
                                         valueType: key.valueType,
                                         contentType: key.contentType,
                                         data: key,
                                         searchableContents: [
                                             key.displayKey,
-                                            ...(key.value ?
-                                                [
-                                                    key.valueType.type === "NBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "JSON" ? JSON.stringify(key.value)
-                                                    : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
-                                                    : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
-                                                        String(key.value)
-                                                    :   "",
-                                                ]
-                                            :   []),
+                                            // ...(key.value ?
+                                            //     [
+                                            //         key.valueType.type === "NBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "JSON" ? JSON.stringify(key.value)
+                                            //         : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
+                                            //         : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
+                                            //             String(key.value)
+                                            //         :   "",
+                                            //     ]
+                                            // :   []),
                                         ],
                                         customDataFields: {
                                             contents:
-                                                key.value ?
+                                                asyncMode ?
+                                                    async (): Promise<string | undefined> => {
+                                                        const value: any = await getKeyValue(key);
+                                                        return (
+                                                            value ?
+                                                                key.valueType.type === "NBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT((value as { parsed: NBT.NBT }).parsed), {
+                                                                                indent: 0,
+                                                                            });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT(value), { indent: 0 });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "JSON" ?
+                                                                    JSON.stringify(value) // FIXME: All `contents` query data in all left sidebar tabs and view modes should JSONB.stringify JSON data to preserve -0.
+                                                                : key.valueType.type === "JSONC" ? commentJSON.stringify(value)
+                                                                : typeof value !== "function" && typeof value !== "object" && typeof value !== "symbol" ?
+                                                                    String(value)
+                                                                :   undefined
+                                                            :   undefined
+                                                        );
+                                                    }
+                                                : key.value ?
                                                     key.valueType.type === "NBT" ?
                                                         ((): string | undefined => {
                                                             try {
@@ -1119,52 +1296,83 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                     :   undefined
                                                 :   undefined,
                                         },
-                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                             )
                         :   fileKeys.map(
                                 (key: FileKeyData) =>
                                     ({
                                         key: key.rawKey,
                                         displayKey: key.displayKey,
-                                        value: key.value!,
+                                        value: asyncMode ? getKeyValue.bind(void 0, key) : key.value!,
                                         valueType: key.valueType,
                                         contentType: key.contentType,
                                         data: key,
                                         searchableContents: [
                                             key.displayKey,
-                                            ...(key.value ?
-                                                [
-                                                    key.valueType.type === "NBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "JSON" ? JSON.stringify(key.value)
-                                                    : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
-                                                    : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
-                                                        String(key.value)
-                                                    :   "",
-                                                ]
-                                            :   []),
+                                            // ...(key.value ?
+                                            //     [
+                                            //         key.valueType.type === "NBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "JSON" ? JSON.stringify(key.value)
+                                            //         : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
+                                            //         : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
+                                            //             String(key.value)
+                                            //         :   "",
+                                            //     ]
+                                            // :   []),
                                         ],
                                         customDataFields: {
                                             contents:
-                                                key.value ?
+                                                asyncMode ?
+                                                    async (): Promise<string | undefined> => {
+                                                        const value: any = await getKeyValue(key);
+                                                        return (
+                                                            value ?
+                                                                key.valueType.type === "NBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT((value as { parsed: NBT.NBT }).parsed), {
+                                                                                indent: 0,
+                                                                            });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT(value), { indent: 0 });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "JSON" ? JSON.stringify(value)
+                                                                : key.valueType.type === "JSONC" ? commentJSON.stringify(value)
+                                                                : typeof value !== "function" && typeof value !== "object" && typeof value !== "symbol" ?
+                                                                    String(value)
+                                                                :   undefined
+                                                            :   undefined
+                                                        );
+                                                    }
+                                                : key.value ?
                                                     key.valueType.type === "NBT" ?
                                                         ((): string | undefined => {
                                                             try {
@@ -1190,7 +1398,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                     :   undefined
                                                 :   undefined,
                                         },
-                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                             );
                 } else if (mode !== lastMode) {
                     query.searchTargets =
@@ -1200,45 +1408,76 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                     ({
                                         key: key.rawKey,
                                         displayKey: key.displayKey,
-                                        value: key.value!,
+                                        value: asyncMode ? getKeyValue.bind(void 0, key) : key.value!,
                                         valueType: key.valueType,
                                         contentType: key.contentType,
                                         data: key,
                                         searchableContents: [
                                             key.displayKey,
-                                            ...(key.value ?
-                                                [
-                                                    key.valueType.type === "NBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "JSON" ? JSON.stringify(key.value)
-                                                    : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
-                                                    : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
-                                                        String(key.value)
-                                                    :   "",
-                                                ]
-                                            :   []),
+                                            // ...(key.value ?
+                                            //     [
+                                            //         key.valueType.type === "NBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "JSON" ? JSON.stringify(key.value)
+                                            //         : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
+                                            //         : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
+                                            //             String(key.value)
+                                            //         :   "",
+                                            //     ]
+                                            // :   []),
                                         ],
                                         customDataFields: {
                                             contents:
-                                                key.value ?
+                                                asyncMode ?
+                                                    async (): Promise<string | undefined> => {
+                                                        const value: any = await getKeyValue(key);
+                                                        return (
+                                                            value ?
+                                                                key.valueType.type === "NBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT((value as { parsed: NBT.NBT }).parsed), {
+                                                                                indent: 0,
+                                                                            });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT(value), { indent: 0 });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "JSON" ? JSON.stringify(value)
+                                                                : key.valueType.type === "JSONC" ? commentJSON.stringify(value)
+                                                                : typeof value !== "function" && typeof value !== "object" && typeof value !== "symbol" ?
+                                                                    String(value)
+                                                                :   undefined
+                                                            :   undefined
+                                                        );
+                                                    }
+                                                : key.value ?
                                                     key.valueType.type === "NBT" ?
                                                         ((): string | undefined => {
                                                             try {
@@ -1264,52 +1503,83 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                     :   undefined
                                                 :   undefined,
                                         },
-                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                             )
                         :   fileKeys.map(
                                 (key: FileKeyData) =>
                                     ({
                                         key: key.rawKey,
                                         displayKey: key.displayKey,
-                                        value: key.value!,
+                                        value: asyncMode ? getKeyValue.bind(void 0, key) : key.value!,
                                         valueType: key.valueType,
                                         contentType: key.contentType,
                                         data: key,
                                         searchableContents: [
                                             key.displayKey,
-                                            ...(key.value ?
-                                                [
-                                                    key.valueType.type === "NBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
-                                                        ((): string => {
-                                                            try {
-                                                                // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
-                                                                // Disable directly searching SNBT.
-                                                                return "";
-                                                            } catch {
-                                                                return "";
-                                                            }
-                                                        })()
-                                                    : key.valueType.type === "JSON" ? JSON.stringify(key.value)
-                                                    : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
-                                                    : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
-                                                        String(key.value)
-                                                    :   "",
-                                                ]
-                                            :   []),
+                                            // ...(key.value ?
+                                            //     [
+                                            //         key.valueType.type === "NBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT((key.value as { parsed: NBT.NBT }).parsed), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                            //             ((): string => {
+                                            //                 try {
+                                            //                     // return prettyPrintSNBT(prismarineToSNBT(key.value), { indent: 0 });
+                                            //                     // Disable directly searching SNBT.
+                                            //                     return "";
+                                            //                 } catch {
+                                            //                     return "";
+                                            //                 }
+                                            //             })()
+                                            //         : key.valueType.type === "JSON" ? JSON.stringify(key.value)
+                                            //         : key.valueType.type === "JSONC" ? commentJSON.stringify(key.value)
+                                            //         : typeof key.value !== "function" && typeof key.value !== "object" && typeof key.value !== "symbol" ?
+                                            //             String(key.value)
+                                            //         :   "",
+                                            //     ]
+                                            // :   []),
                                         ],
                                         customDataFields: {
                                             contents:
-                                                key.value ?
+                                                asyncMode ?
+                                                    async (): Promise<string | undefined> => {
+                                                        const value: any = await getKeyValue(key);
+                                                        return (
+                                                            value ?
+                                                                key.valueType.type === "NBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT((value as { parsed: NBT.NBT }).parsed), {
+                                                                                indent: 0,
+                                                                            });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "custom" && key.valueType.resultType === "JSONNBT" ?
+                                                                    ((): string | undefined => {
+                                                                        try {
+                                                                            return prettyPrintSNBT(prismarineToSNBT(value), { indent: 0 });
+                                                                        } catch {
+                                                                            return undefined;
+                                                                        }
+                                                                    })()
+                                                                : key.valueType.type === "JSON" ? JSON.stringify(value)
+                                                                : key.valueType.type === "JSONC" ? commentJSON.stringify(value)
+                                                                : typeof value !== "function" && typeof value !== "object" && typeof value !== "symbol" ?
+                                                                    String(value)
+                                                                :   undefined
+                                                            :   undefined
+                                                        );
+                                                    }
+                                                : key.value ?
                                                     key.valueType.type === "NBT" ?
                                                         ((): string | undefined => {
                                                             try {
@@ -1335,7 +1605,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                     :   undefined
                                                 :   undefined,
                                         },
-                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery["searchTargets"]>[number]
+                                    }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
                             );
                 }
                 tablesContents = await Promise.all(
@@ -1349,7 +1619,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                     mode === "leveldb" ?
                                         Object.keys(query).length > 1 ?
                                             await (async (): Promise<LevelDBKeyData[]> => {
-                                                const iterator = tab.dbSearch!.search(
+                                                const iterator = tab.dbSearch!.searchAsync(
                                                     query as Omit<typeof query, "searchTargets"> & {
                                                         searchTargets: Extract<(typeof query)["searchTargets"], { data: LevelDBKeyData }[]>;
                                                     },
@@ -1359,7 +1629,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                 let t: number = Date.now();
                                                 const results: LevelDBKeyData[] = [];
                                                 const formatter = new Intl.NumberFormat();
-                                                for (const value of iterator) {
+                                                for await (const value of iterator) {
                                                     i++;
                                                     if (t + 15 < Date.now()) {
                                                         if (loadingScreenMessageContainerRef.current) {
@@ -1370,6 +1640,10 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                         t = Date.now();
                                                     }
                                                     if (!value) continue;
+                                                    if (typeof value === "number") {
+                                                        i += value - 1;
+                                                        continue;
+                                                    }
                                                     results.push(value.originalObject.data);
                                                 }
                                                 keySearchResults = results;
@@ -1381,7 +1655,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                     mode === "files" ?
                                         Object.keys(query).length > 1 ?
                                             await (async (): Promise<FileKeyData[]> => {
-                                                const iterator = tab.dbSearch!.search(
+                                                const iterator = tab.dbSearch!.searchAsync(
                                                     query as Omit<typeof query, "searchTargets"> & {
                                                         searchTargets: Extract<(typeof query)["searchTargets"], { data: FileKeyData }[]>;
                                                     },
@@ -1391,7 +1665,7 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
                                                 let t: number = Date.now();
                                                 const results: FileKeyData[] = [];
                                                 const formatter = new Intl.NumberFormat();
-                                                for (const value of iterator) {
+                                                for await (const value of iterator) {
                                                     i++;
                                                     if (t + 15 < Date.now()) {
                                                         if (loadingScreenMessageContainerRef.current) {
@@ -2590,6 +2864,7 @@ async function getViewFilesTabContentsRows(data: {
                                 direction="right"
                                 onClose={(): void => void entryContextMenu_setOpen(false)}
                             >
+                                {/* TODO (Very Important): Add options here for opening the file in externally or revealing it in the user's file manager. */}
                                 <MenuItem
                                     onClick={async (): Promise<void> => {
                                         const filePath: string = path.join(data.tab.tempPath ?? data.tab.path, key.file);

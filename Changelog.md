@@ -10,6 +10,14 @@
 
 -   Fixed a bug where the search loading screen blocked input in many left sidebar tabs, forcing users to wait for the loading to finish.
 
+## Additions
+
+-   Added Async Mode to the "View Files" tab ([#55](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/55)).
+
+## Removals
+
+-   The contents of non-NBT entries are no longer directly searchable in the View Files tab without using a query (you can still search the contents with the `contents` query, but if you search without a query, it will only search the key name now). This is to improve performance.
+
 ## Fixes
 
 -   Fixed the search loading screen being offcenetered in many left sidebar tabs. 
