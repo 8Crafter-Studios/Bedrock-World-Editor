@@ -13,7 +13,7 @@ import {
     type NBTSchemas,
 } from "mcbe-leveldb";
 import NBT from "prismarine-nbt";
-import { stringifyError, testForObjectExtension } from "../../src/utils/miscUtils";
+import { stringifyError, testForObjectExtension, toFixed2 } from "../../src/utils/miscUtils";
 // import { ControlledMenu, MenuItem } from "@szhsin/react-menu";
 import { LoadingScreenContents } from "../app";
 import type { SearchSyntaxHelpInfo } from "../components/SearchSyntaxHelpMenu";
@@ -2900,7 +2900,7 @@ async function getPlayersTabContentsRows(data: {
                                             <td>
                                                 {serverKey.data.value.Pos?.type === "list" && serverKey.data.value.Pos.value.type === "float" ?
                                                     `${(serverKey.data.value.Pos.value.value as number[])
-                                                        .map((v: number): string => v.toFixed(3))
+                                                        .map((v: number): string => toFixed2(v, 3))
                                                         .join(", ")} overworld`
                                                 :   <span style="color: red;">null</span>}
                                             </td>
@@ -2912,7 +2912,7 @@ async function getPlayersTabContentsRows(data: {
                                                 {serverKey.data.value.Pos?.type === "list" && serverKey.data.value.Pos.value.type === "float" ?
                                                     <>
                                                         {`${(serverKey.data.value.Pos.value.value as number[])
-                                                            .map((v: number): string => v.toFixed(3))
+                                                            .map((v: number): string => toFixed2(v, 3))
                                                             .join(", ")} `}
                                                         {serverKey.data.value.Dimension?.type === "int" ?
                                                             String(
@@ -2933,7 +2933,7 @@ async function getPlayersTabContentsRows(data: {
                                             {serverKey.data.parsed.value.Pos?.type === "list" && serverKey.data.parsed.value.Pos.value.type === "float" ?
                                                 <>
                                                     {`${(serverKey.data.parsed.value.Pos.value.value as number[])
-                                                        .map((v: number): string => v.toFixed(3))
+                                                        .map((v: number): string => toFixed2(v, 3))
                                                         .join(", ")} `}
                                                     {serverKey.data.parsed.value.DimensionId?.type === "int" ?
                                                         String(
@@ -2967,7 +2967,7 @@ async function getPlayersTabContentsRows(data: {
                                         return (
                                             <td>
                                                 {serverKey.data.value.Pos?.type === "list" && serverKey.data.value.Pos.value.type === "float" ?
-                                                    `${(serverKey.data.value.Pos.value.value as number[]).map((v: number): string => v.toFixed(0)).join(",")} 0`
+                                                    `${(serverKey.data.value.Pos.value.value as number[]).map((v: number): string => toFixed2(v, 0)).join(",")} 0`
                                                 :   <span style="color: red;">null</span>}
                                             </td>
                                         );
@@ -2976,7 +2976,7 @@ async function getPlayersTabContentsRows(data: {
                                         return (
                                             <td>
                                                 {serverKey.data.value.Pos?.type === "list" && serverKey.data.value.Pos.value.type === "float" ?
-                                                    `${(serverKey.data.value.Pos.value.value as number[]).map((v: number): string => v.toFixed(0)).join(",")} ${
+                                                    `${(serverKey.data.value.Pos.value.value as number[]).map((v: number): string => toFixed2(v, 0)).join(",")} ${
                                                         serverKey.data.value.Dimension?.type === "int" ? serverKey.data.value.Dimension.value : "?"
                                                     }`
                                                 :   <span style="color: red;">null</span>}
@@ -2987,7 +2987,7 @@ async function getPlayersTabContentsRows(data: {
                                         <td>
                                             {serverKey.data.parsed.value.Pos?.type === "list" && serverKey.data.parsed.value.Pos.value.type === "float" ?
                                                 `${(serverKey.data.parsed.value.Pos.value.value as number[])
-                                                    .map((v: number): string => v.toFixed(0))
+                                                    .map((v: number): string => toFixed2(v, 0))
                                                     .join(",")} ${
                                                     serverKey.data.parsed.value.DimensionId?.type === "int" ?
                                                         serverKey.data.parsed.value.DimensionId.value
@@ -3019,7 +3019,9 @@ async function getPlayersTabContentsRows(data: {
                                         return (
                                             <td>
                                                 {serverKey.data.value.Rotation?.type === "list" && serverKey.data.value.Rotation.value.type === "float" ?
-                                                    (serverKey.data.value.Rotation.value.value as number[]).join(", ")
+                                                    (serverKey.data.value.Rotation.value.value as number[])
+                                                        .map((v: number): string => JSONB.stringify(v))
+                                                        .join(", ")
                                                 :   <span style="color: red;">null</span>}
                                             </td>
                                         );
@@ -3030,7 +3032,9 @@ async function getPlayersTabContentsRows(data: {
                                                 serverKey.data.parsed.value.Rotation?.type === "list" &&
                                                 serverKey.data.parsed.value.Rotation.value.type === "float"
                                             ) ?
-                                                (serverKey.data.parsed.value.Rotation.value.value as number[]).join(", ")
+                                                (serverKey.data.parsed.value.Rotation.value.value as number[])
+                                                    .map((v: number): string => JSONB.stringify(v))
+                                                    .join(", ")
                                             :   <span style="color: red;">null</span>}
                                         </td>
                                     );
@@ -3164,10 +3168,10 @@ async function getPlayersTabContentsRows(data: {
                                                         serverKey.data.value.SpawnZ.value === 0
                                                     ) ?
                                                         "Not Set"
-                                                    :   `${serverKey.data.value.SpawnX?.type === "int" ? serverKey.data.value.SpawnX.value.toFixed(0) : "!!"},${
-                                                            serverKey.data.value.SpawnY?.type === "int" ? serverKey.data.value.SpawnY.value.toFixed(0) : "!!"
+                                                    :   `${serverKey.data.value.SpawnX?.type === "int" ? serverKey.data.value.SpawnX.value.toString() : "!!"},${
+                                                            serverKey.data.value.SpawnY?.type === "int" ? serverKey.data.value.SpawnY.value.toString() : "!!"
                                                         },${
-                                                            serverKey.data.value.SpawnZ?.type === "int" ? serverKey.data.value.SpawnZ.value.toFixed(0) : "!!"
+                                                            serverKey.data.value.SpawnZ?.type === "int" ? serverKey.data.value.SpawnZ.value.toString() : "!!"
                                                         } overworld`
 
                                                 :   <span style="color: red;">null</span>}
@@ -3200,15 +3204,15 @@ async function getPlayersTabContentsRows(data: {
                                                     "Not Set"
                                                 :   `${
                                                         serverKey.data.parsed.value.SpawnX?.type === "int" ?
-                                                            serverKey.data.parsed.value.SpawnX.value.toFixed(0)
+                                                            serverKey.data.parsed.value.SpawnX.value.toString()
                                                         :   "!!"
                                                     },${
                                                         serverKey.data.parsed.value.SpawnY?.type === "int" ?
-                                                            serverKey.data.parsed.value.SpawnY.value.toFixed(0)
+                                                            serverKey.data.parsed.value.SpawnY.value.toString()
                                                         :   "!!"
                                                     },${
                                                         serverKey.data.parsed.value.SpawnZ?.type === "int" ?
-                                                            serverKey.data.parsed.value.SpawnZ.value.toFixed(0)
+                                                            serverKey.data.parsed.value.SpawnZ.value.toString()
                                                         :   "!!"
                                                     } ${
                                                         serverKey.data.parsed.value.SpawnDimension?.type === "int" ?
@@ -3285,7 +3289,7 @@ async function getPlayersTabContentsRows(data: {
                                             {serverKey.data.parsed.value.PlayerLevel?.type === "int" ?
                                                 serverKey.data.parsed.value.PlayerLevel.value +
                                                 (serverKey.data.parsed.value.PlayerLevelProgress?.type === "float" ?
-                                                    serverKey.data.parsed.value.PlayerLevelProgress.value.toString().slice(1, 5)
+                                                    JSONB.stringify(serverKey.data.parsed.value.PlayerLevelProgress.value).slice(1, 5)
                                                 :   "")
                                             :   <span style="color: red;">null</span>}
                                         </td>

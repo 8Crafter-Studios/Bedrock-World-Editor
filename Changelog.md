@@ -35,6 +35,7 @@
 -   The following left sidebar tabs now preserve `-0` in displayed values:
     -   Entities
     -   Ticking Areas
+    -   Players
 
 # v1.0.0-beta.45
 
