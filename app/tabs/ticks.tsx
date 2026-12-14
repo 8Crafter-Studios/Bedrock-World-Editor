@@ -25,6 +25,8 @@ import showDBKeyCreationDialog from "../components/DBKeyCreationDialog";
 import Notice from "../components/Notice";
 import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
 
+// TODO (Important): Add the updated error screens and checks (and LevelDB open failure/corruption check) that tabs like the Players tab have.
+
 /**
  * Props for the {@link TicksTab} component.
  */

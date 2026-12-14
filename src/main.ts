@@ -1024,6 +1024,7 @@ if (!startup && !started) {
             },
         }); */
         });
+        // await session.defaultSession.extensions.loadExtension(String.raw`C:\Users\ander\AppData\Local\Microsoft\Edge\User Data\Default\Extensions\ilcajpmogmhpliinlbcdebhbcanbghmd\5.1.0_0`);
         createWindow();
         // ready = true;
         onReadyCallbacks.forEach((callback: () => void): void => {

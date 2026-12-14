@@ -16,6 +16,7 @@
 -   LevelDB entries in the "Ticking Areas" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
 -   LevelDB entries in the "Entities" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
 -   The context menu for entries in the "Ticks" tab now has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
+-   The initial loading screen of the "Entities" tab is now much more informative.
 
 ## Changes
 
@@ -41,6 +42,10 @@
     -   Players
 -   `-0` is now preserved when copying the location of a player on the 2D world map.
 -   The `Delete LevelDB Entry` and `Delete File` options in the context menu of entries in the left sidebar tabs are now hidden in read-only mode.
+
+## Performance Improvements
+
+-   The entity dimension reading from digest when opening the "Entities" tab is now aborted if you switch off of the tab.
 
 # v1.0.0-beta.45
 

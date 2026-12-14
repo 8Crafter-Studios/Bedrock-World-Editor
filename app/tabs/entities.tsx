@@ -1,7 +1,7 @@
 // TODO: Add support for older worlds that use Entity instead of ActorPrefix.
 // TODO: Add an option to switch the dimension of entities.
 import type { JSX, RefObject, TargetedMouseEvent } from "preact";
-import _React, { render, useEffect, useRef, useState } from "preact/compat";
+import _React, { render, useEffect, useLayoutEffect, useRef, useState } from "preact/compat";
 import {
     dimensions,
     dimensionVectorDimensionToIdSync,
@@ -29,6 +29,10 @@ import { viewFilesTabSearchSyntax } from "./viewFiles";
 import Notice from "../components/Notice";
 import { ControlledMenu, MenuItem, SubMenu, type ClickEvent as ContextMenu_ClickEvent } from "@szhsin/react-menu";
 import { clipboard, dialog } from "@electron/remote";
+
+// TODO (Important): Add the updated error screens and checks (and LevelDB open failure/corruption check) that tabs like the Players tab have.
+// TODO: Add under construction screen for when the LevelDB is not present, to show that it will support tabs without a LevelDB in the future (for versions prior to Pocket Edition Alpha v0.9.0).
+// TODO: Add under construction screen for when there are Entities LevelDB keys but not ActorPrefix LevelDB keys, to show that it will support those in the future but doesn't yet.
 
 /**
  * Props for the {@link EntitiesTab} component.
@@ -194,6 +198,7 @@ const entitiesTabSearchSyntax: SearchSyntaxHelpInfo = {
 export default function EntitiesTab(props: EntitiesTabProps): JSX.SpecificElement<"div"> {
     if (!props.tab.db) return <div>The entities sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
     const containerRef: RefObject<HTMLTableElement> = useRef<HTMLTableElement>(null);
+    const loadingScreenMessageContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
     const abortController: AbortController = new AbortController();
     useEffect((): (() => void) => {
         return (): void => {
@@ -201,7 +206,16 @@ export default function EntitiesTab(props: EntitiesTabProps): JSX.SpecificElemen
             if (containerRef.current) render(null, containerRef.current);
         };
     });
-    getEntitiesTabContents(props.tab, abortController.signal).then(
+    useLayoutEffect((): void => {
+        if (loadingScreenMessageContainerRef.current && modifiedLoadingScreenMessage !== undefined) {
+            loadingScreenMessageContainerRef.current.textContent = modifiedLoadingScreenMessage;
+        }
+    });
+    let modifiedLoadingScreenMessage: string | undefined;
+    getEntitiesTabContents(props.tab, abortController.signal, (message: string): void => {
+        if (loadingScreenMessageContainerRef.current) loadingScreenMessageContainerRef.current.textContent = message;
+        else modifiedLoadingScreenMessage = message;
+    }).then(
         (element: JSX.Element): void => {
             if (!containerRef.current) return;
             render(null, containerRef.current);
@@ -222,7 +236,6 @@ export default function EntitiesTab(props: EntitiesTabProps): JSX.SpecificElemen
             console.error(reason);
         }
     );
-    const loadingScreenMessageContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
     if (!props.tab.db.isOpen()) {
         void props.tab.awaitDBOpen!.then(async (): Promise<void> => {
             if (loadingScreenMessageContainerRef.current && !props.tab.cachedDBKeys) {
@@ -288,7 +301,7 @@ enum UpdateTablesContentsMode {
     ReloadAll = 3,
 }
 
-async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): Promise<JSX.Element> {
+async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal, updateInitialLoadingScreen: (message: string) => void): Promise<JSX.Element> {
     if (!tab.db) return <div>The entities sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
     if (!tab.db.isOpen() && !((await tab.awaitDBOpen) ?? true)) {
         if (tab.errorDueToEncryptedLevelDB) {
@@ -355,9 +368,11 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
             )
         );
     }
+    updateInitialLoadingScreen(`${asyncMode ? "Preparing" : "Reading and preparing"} entry data...`);
     await reloadKeys();
     // FIXME: Add support for MC China dev dimensions.
     // FIXME: Add LevelDB open failure handling to this tab, like how the Players tab has it.
+    updateInitialLoadingScreen("Reading DimensionNameIdTable...");
     const dimensionNameIdTable: (NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">) | undefined =
         !(/* hasLevelDBOpenFailure || */ /* TEMP: Uncomment this when handling for LevelDB open failures is added. */ tab.corruptedDBError) ?
             await tab.db
@@ -376,10 +391,16 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                 )
                 .catch((e: unknown): undefined => (console.error(e), undefined))
         :   undefined;
+    updateInitialLoadingScreen("Loading...");
+    const formatter = new Intl.NumberFormat();
     const entityDimensionMappings: Record<Dimension, bigint[]> | undefined =
         (tab.cachedDBKeys?.Digest.length ?? 0) >= config.noLookupEntityDimensionDigestKeyThreshold ?
             undefined
-        :   await getEntityDimensionMappings(tab, dimensionNameIdTable);
+        :   (updateInitialLoadingScreen("Reading dimensions of entities from digest..."),
+            await getEntityDimensionMappings(tab, dimensionNameIdTable, signal, (current: number, total: number): void => {
+                updateInitialLoadingScreen(`Reading dimensions of entities from digest: ${formatter.format(current)}/${formatter.format(total)}...`);
+            }));
+    updateInitialLoadingScreen("Loading...");
     let targetKeys: KeyData[] = keys;
     // globalThis.a = keys;
     let mode: ConfigConstants.views.Entities.EntitiesTabMode = config.views.entities.mode;
@@ -387,7 +408,8 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
     let emptyTablesContents: JSX.Element[][] =
         asyncMode ?
             [[]]
-        :   await Promise.all(
+        :   (updateInitialLoadingScreen("Loading entry data..."),
+            await Promise.all(
                 ConfigConstants.views.Entities.entitiesTabModeToSectionIDs[mode].map(
                     async (sectionID: (typeof ConfigConstants.views.Entities.entitiesTabModeToSectionIDs)[typeof mode][number]): Promise<JSX.Element[]> =>
                         await getEntitiesTabContentsRows({
@@ -402,7 +424,8 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                             },
                         })
                 )
-            );
+            ));
+    updateInitialLoadingScreen("Loading...");
     let tablesContents: JSX.Element[][] = emptyTablesContents;
     function Contents(): JSX.Element {
         const tablesContainerRef: RefObject<HTMLTableElement> = useRef<HTMLTableElement>(null);
@@ -1086,10 +1109,12 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
     return <Contents />;
 }
 
-// OPTIMIZE: Maybe when in async mode have this use the entity's location to only need to check specific chunks in every dimension, and cache already discovered entity mappings.
+// OPTIMIZE (Very Important): Maybe when in async mode have this use the entity's location to only need to check specific chunks in every dimension, and cache already discovered entity mappings. Also, make the number of digest keys able to trigger async mode too.
 async function getEntityDimensionMappings(
     tab: TabManagerTab,
-    dimensionNameIdTable?: NBTSchemas.NBTSchemaTypes.DimensionNameIdTable
+    dimensionNameIdTable?: NBTSchemas.NBTSchemaTypes.DimensionNameIdTable,
+    signal?: AbortSignal,
+    updateProgress?: (current: number, total: number) => void
 ): Promise<Record<LooseAutocomplete<Dimension>, bigint[]>> {
     // FIXME: Add support for MC China dev dimensions.
     if (!tab.db) throw new ReferenceError("tab.db is not defined.");
@@ -1105,46 +1130,60 @@ async function getEntityDimensionMappings(
                 Object.entries(dimensionNameIdTable.value.entries.value).map(([namespacedId, { value: numericId }]) => [numericId, namespacedId])
             )
         :   null;
+    const totalDigestEntries: number = tab.cachedDBKeys.Digest.length;
+    updateProgress?.(0, totalDigestEntries);
+    let i: number = 0;
+    let t: number = Date.now();
     for (const digest of tab.cachedDBKeys.Digest) {
-        let dimension: LooseAutocomplete<Dimension> | number;
-        if (idToDimensionNameMapping) {
-            try {
-                const dimensionVectorDimension: Dimension | number = getChunkKeyIndices(digest).dimension;
-                dimension =
-                    typeof dimensionVectorDimension === "number" ?
-                        (idToDimensionNameMapping[dimensionVectorDimension] ?? dimensionVectorDimension)
-                    :   dimensionVectorDimension;
-            } catch (_e) {
+        try {
+            let dimension: LooseAutocomplete<Dimension> | number;
+            if (idToDimensionNameMapping) {
                 try {
-                    dimension = getChunkKeyIndices(digest).dimension;
-                } catch (e) {
-                    console.error("[Tab::Entities::getEntityDimensionMappings] Error getting chunk key indices from digest key:", e, "digestKey:", digest);
-                    continue;
+                    const dimensionVectorDimension: Dimension | number = getChunkKeyIndices(digest).dimension;
+                    dimension =
+                        typeof dimensionVectorDimension === "number" ?
+                            (idToDimensionNameMapping[dimensionVectorDimension] ?? dimensionVectorDimension)
+                        :   dimensionVectorDimension;
+                } catch (_e) {
+                    try {
+                        dimension = getChunkKeyIndices(digest).dimension;
+                    } catch (e) {
+                        console.error("[Tab::Entities::getEntityDimensionMappings] Error getting chunk key indices from digest key:", e, "digestKey:", digest);
+                        continue;
+                    }
                 }
+            } else {
+                dimension = getChunkKeyIndices(digest).dimension;
             }
-        } else {
-            dimension = getChunkKeyIndices(digest).dimension;
-        }
-        entityDimensionMappings[dimension] ??= [];
-        let parsedDigest: NBTSchemas.NBTSchemaTypes.Digest;
-        try {
-            parsedDigest = await entryContentTypeToFormatMap.Digest.parse((await tab.db.get(digest))!);
-        } catch (e) {
-            console.error("[Tab::Entities::getEntityDimensionMappings] Error parsing digest:", e, "digestKey:", digest);
-            continue;
-        }
-        try {
-            entityDimensionMappings[dimension]!.push(...parsedDigest.value.entityIds.value.value.map((v: [number, number]): bigint => toLong(v)));
-        } catch (e) {
-            console.error(
-                "[Tab::Entities::getEntityDimensionMappings] Error getting entity IDs from digest:",
-                e,
-                "digestKey:",
-                digest,
-                "parsedDigest:",
-                parsedDigest
-            );
-            continue;
+            entityDimensionMappings[dimension] ??= [];
+            let parsedDigest: NBTSchemas.NBTSchemaTypes.Digest;
+            try {
+                parsedDigest = await entryContentTypeToFormatMap.Digest.parse((await tab.db.get(digest))!);
+            } catch (e) {
+                console.error("[Tab::Entities::getEntityDimensionMappings] Error parsing digest:", e, "digestKey:", digest);
+                continue;
+            }
+            try {
+                entityDimensionMappings[dimension]!.push(...parsedDigest.value.entityIds.value.value.map((v: [number, number]): bigint => toLong(v)));
+            } catch (e) {
+                console.error(
+                    "[Tab::Entities::getEntityDimensionMappings] Error getting entity IDs from digest:",
+                    e,
+                    "digestKey:",
+                    digest,
+                    "parsedDigest:",
+                    parsedDigest
+                );
+                continue;
+            }
+        } finally {
+            i++;
+            if (t + 15 < Date.now()) {
+                updateProgress?.(i, totalDigestEntries);
+                signal?.throwIfAborted();
+                await sleep(1);
+                t = Date.now();
+            }
         }
     }
     return entityDimensionMappings;

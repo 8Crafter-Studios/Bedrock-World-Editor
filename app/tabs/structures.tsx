@@ -28,6 +28,10 @@ import Notice from "../components/Notice";
 import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
 import { TabContentsCell_NBTArraySizeLimitExceeded } from "../components/tabContentsCellPresets";
 
+// TODO (Important): Add the updated error screens and checks (and LevelDB open failure/corruption check) that tabs like the Players tab have.
+// TODO (Important): Add the more informative loading screen that the Entities tab has.
+// OPTIMIZE (Important): Make the async mode threshold for this tab much lower.
+
 // IDEA: Add an import from behavior pack/add-on button.
 // IDEA: Add an export to behavior pack button.
 

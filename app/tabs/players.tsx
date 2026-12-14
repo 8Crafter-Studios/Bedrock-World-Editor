@@ -27,6 +27,7 @@ import path from "node:path";
 import { readdir, readFile, stat } from "node:fs/promises";
 
 // TODO: Implement Async Mode for this tab.
+// TODO (Important): Add the more informative loading screen that the Entities tab has.
 
 /**
  * Props for the {@link PlayersTab} component.

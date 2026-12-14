@@ -24,6 +24,9 @@ import { MapEditor } from "../components/MapEditor";
 import Notice from "../components/Notice";
 import { clipboard, dialog } from "@electron/remote";
 
+// TODO (Important): Add the updated error screens and checks (and LevelDB open failure/corruption check) that tabs like the Players tab have.
+// TODO (Important): Add the more informative loading screen that the Entities tab has.
+
 /**
  * Props for the {@link MapsTab} component.
  */

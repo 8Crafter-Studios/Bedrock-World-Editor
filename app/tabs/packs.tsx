@@ -17,8 +17,9 @@ import json5 from "json5";
 import { normalizePath, normalizePathSlashes } from "../../src/utils/pathUtils";
 const mime = require("mime-types") as typeof import("mime-types");
 
-// TODO: Add support for getting the pack icon of marketplace packs.
+// TODO (Important): Add support for getting the pack icon of marketplace packs.
 // TODO: Add a context menu item to open the folder location of the pack.
+// TODO (Important): Add the more informative loading screen that the Entities tab has.
 
 /**
  * Props for the {@link PacksTab} component.

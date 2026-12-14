@@ -29,7 +29,7 @@ import { existsSync, type Dirent } from "node:fs";
 import path from "node:path";
 import commentJSON from "comment-json";
 
-// TODO: Implement Async Mode for this tab.
+// TODO (Important): Add the more informative loading screen that the Entities tab has.
 
 /**
  * Props for the {@link ViewFilesTab} component.
