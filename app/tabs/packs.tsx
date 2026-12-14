@@ -37,7 +37,6 @@ export interface PacksTabProps {
  * @returns The JSX element.
  */
 export default function PacksTab(props: PacksTabProps): JSX.SpecificElement<"div"> {
-    if (!props.tab.db) return <div>The packs sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
     const containerRef: RefObject<HTMLTableElement> = useRef<HTMLTableElement>(null);
     const abortController: AbortController = new AbortController();
     useEffect((): (() => void) => {

@@ -43,6 +43,7 @@
     -   Players
 -   `-0` is now preserved when copying the location of a player on the 2D world map.
 -   The `Delete LevelDB Entry` and `Delete File` options in the context menu of entries in the left sidebar tabs are now hidden in read-only mode.
+-   The "Packs" tab no longer says "The packs sub-tab is not supported for this tab, there is no associated LevelDB." when the world has no associated LevelDB.
 
 ## Performance Improvements
 
