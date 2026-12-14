@@ -1,10 +1,11 @@
 // TODO: Add support for older worlds that use Entity instead of ActorPrefix.
 // TODO: Add an option to switch the dimension of entities.
 import type { JSX, RefObject, TargetedMouseEvent } from "preact";
-import _React, { render, useEffect, useRef } from "preact/compat";
+import _React, { render, useEffect, useRef, useState } from "preact/compat";
 import {
     dimensions,
     dimensionVectorDimensionToIdSync,
+    dimensionVectorDimensionToInt,
     entryContentTypeToFormatMap,
     getChunkKeyIndices,
     getInt32Val,
@@ -17,7 +18,7 @@ import {
     type NBTSchemas,
 } from "mcbe-leveldb";
 import NBT from "prismarine-nbt";
-import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
+import { createObservable, stringifyError, toFixed2, type Observable } from "../../src/utils/miscUtils";
 // import { ControlledMenu, MenuItem } from "@szhsin/react-menu";
 import { LoadingScreenContents } from "../app";
 import SearchString from "search-string";
@@ -26,6 +27,8 @@ import type { SearchSyntaxHelpInfo } from "../components/SearchSyntaxHelpMenu";
 import SearchSyntaxHelpMenu from "../components/SearchSyntaxHelpMenu";
 import { viewFilesTabSearchSyntax } from "./viewFiles";
 import Notice from "../components/Notice";
+import { ControlledMenu, MenuItem, SubMenu, type ClickEvent as ContextMenu_ClickEvent } from "@szhsin/react-menu";
+import { clipboard, dialog } from "@electron/remote";
 
 /**
  * Props for the {@link EntitiesTab} component.
@@ -278,6 +281,13 @@ interface KeyData {
     data?: { parsed: NBT.NBT; type: NBT.NBTFormat; metadata: NBT.Metadata } | null | undefined;
 }
 
+enum UpdateTablesContentsMode {
+    None = 0,
+    ReloadTablesContents = 1,
+    ReloadKeysAndTablesContents = 2,
+    ReloadAll = 3,
+}
+
 async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): Promise<JSX.Element> {
     if (!tab.db) return <div>The entities sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
     if (!tab.db.isOpen() && !((await tab.awaitDBOpen) ?? true)) {
@@ -333,21 +343,47 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
             rawKeys.length >= config.asyncModeEntryThreshold ||
             Object.values(tab.cachedDBKeys!).reduce((a: number, b: Buffer[]): number => a + b.length, 0) >= config.asyncModeTotalKeyCountThreshold
         :   config.useAsyncModeInEntryViews;
-    const keys: KeyData[] = await Promise.all(
-        rawKeys.map(
-            async (key: Buffer): Promise<KeyData> => ({
-                rawKey: key,
-                displayKey: getKeyDisplayName(key),
-                data: asyncMode ? undefined : await NBT.parse((await tab.db!.get(key))!).catch((): null => null),
-            })
-        )
-    );
+    let keys: KeyData[] = [];
+    async function reloadKeys(): Promise<void> {
+        keys = await Promise.all(
+            rawKeys.map(
+                async (key: Buffer): Promise<KeyData> => ({
+                    rawKey: key,
+                    displayKey: getKeyDisplayName(key),
+                    data: asyncMode ? undefined : await NBT.parse((await tab.db!.get(key))!).catch((): null => null),
+                })
+            )
+        );
+    }
+    await reloadKeys();
     // FIXME: Add support for MC China dev dimensions.
+    // FIXME: Add LevelDB open failure handling to this tab, like how the Players tab has it.
+    const dimensionNameIdTable: (NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">) | undefined =
+        !(/* hasLevelDBOpenFailure || */ /* TEMP: Uncomment this when handling for LevelDB open failures is added. */ tab.corruptedDBError) ?
+            await tab.db
+                ?.get("DimensionNameIdTable")
+                .then((data: Buffer | null): Promise<NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">> | undefined =>
+                    data ?
+                        NBT.parse(data).then(
+                            (data: {
+                                parsed: NBT.NBT;
+                                type: NBT.NBTFormat;
+                                metadata: NBT.Metadata;
+                            }): NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name"> =>
+                                data.parsed as NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">
+                        )
+                    :   undefined
+                )
+                .catch((e: unknown): undefined => (console.error(e), undefined))
+        :   undefined;
     const entityDimensionMappings: Record<Dimension, bigint[]> | undefined =
-        (tab.cachedDBKeys?.Digest.length ?? 0) >= config.noLookupEntityDimensionDigestKeyThreshold ? undefined : await getEntityDimensionMappings(tab);
+        (tab.cachedDBKeys?.Digest.length ?? 0) >= config.noLookupEntityDimensionDigestKeyThreshold ?
+            undefined
+        :   await getEntityDimensionMappings(tab, dimensionNameIdTable);
     let targetKeys: KeyData[] = keys;
     // globalThis.a = keys;
     let mode: ConfigConstants.views.Entities.EntitiesTabMode = config.views.entities.mode;
+    let currentUpdateTablesContentsFunction: ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null = null;
     let emptyTablesContents: JSX.Element[][] =
         asyncMode ?
             [[]]
@@ -360,6 +396,10 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                             mode: sectionID === null ? mode : `${mode}_${sectionID}`,
                             entityDimensionMappings,
+                            dimensionNameIdTable,
+                            get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
+                                return currentUpdateTablesContentsFunction;
+                            },
                         })
                 )
             );
@@ -394,6 +434,10 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                 // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                 mode: sectionID === null ? mode : `${mode}_${sectionID}`,
                 entityDimensionMappings,
+                dimensionNameIdTable,
+                get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
+                    return currentUpdateTablesContentsFunction;
+                },
             });
         }
         async function _loadTablesContentsInRange(sectionIndex: number, start: number, end: number): Promise<void> {
@@ -598,10 +642,18 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                     }) as const satisfies NonNullable<TabManagerTab_LevelDBSearchQuery<true>["searchTargets"]>[number]
             ),
         };
-        async function updateTablesContents(reloadData: boolean): Promise<void> {
+        async function updateTablesContents(updateMode: UpdateTablesContentsMode): Promise<void> {
+            // IDEA: Add a way to preserve current page (and use it for when deleting LevelDB entries).
             // TODO: Add an error handler to this function.
             if (!tablesContainerRef.current) return;
-            if (reloadData) {
+            if (updateMode >= 3) {
+                await tab.refreshCachedDBKeys();
+            }
+            if (updateMode >= 2) {
+                await reloadKeys();
+                // BUG: This does not refresh the query variables (maybe only refresh them is there are new keys, and otherwise just remove the removed keys).
+            }
+            if (updateMode >= 1) {
                 mode = config.views.entities.mode;
                 console.debug(query);
                 if (asyncMode) {
@@ -651,6 +703,10 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- There is only one section atm, if another section is ever added, remove this disable comment.
                                     mode: sectionID === null ? mode : `${mode}_${sectionID}`,
                                     entityDimensionMappings,
+                                    dimensionNameIdTable,
+                                    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null {
+                                        return currentUpdateTablesContentsFunction;
+                                    },
                                 })
                         )
                     );
@@ -660,13 +716,14 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
             render(null, tablesContainerRef.current);
             render(<TablesContents />, tablesContainerRef.current);
         }
+        currentUpdateTablesContentsFunction = updateTablesContents;
         useEffect((): (() => void) => {
             function onModeChanged(): void {
-                void updateTablesContents(true);
+                void updateTablesContents(UpdateTablesContentsMode.ReloadTablesContents);
             }
             function onSimpleModeColumnsChanged(): void {
                 if (mode !== "simple") return;
-                void updateTablesContents(false);
+                void updateTablesContents(UpdateTablesContentsMode.None);
             }
             config.on("settingChanged:views.entities.mode", onModeChanged);
             config.on("settingChanged:views.entities.modeSettings.simple.columns", onSimpleModeColumnsChanged);
@@ -979,7 +1036,7 @@ async function getEntitiesTabContents(tab: TabManagerTab, signal: AbortSignal): 
                                     render(null, tablesContainerRef.current);
                                     render(<LoadingScreenContents messageContainerRef={loadingScreenMessageContainerRef} />, tablesContainerRef.current);
                                 }
-                                void updateTablesContents(true);
+                                void updateTablesContents(UpdateTablesContentsMode.ReloadTablesContents);
                             } catch (e) {
                                 if (e instanceof Error && e.message === "Error to return but already handled.") return;
                                 throw e;
@@ -1120,6 +1177,41 @@ function getEntityDimensionFromMappings(
     return undefined;
 }
 
+type CopyContextMenuItemValue =
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value: string;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions?: undefined;
+      }
+    | {
+          /**
+           * The value to copy when the context menu item is selected.
+           *
+           * If not provided, the context menu item cannot be clicked and only the items in the submenu can be clicked.
+           */
+          value?: string | undefined;
+          /**
+           * Additional value format options to show in a submenu for the user to copy.
+           */
+          formatOptions: {
+              /**
+               * The option label.
+               */
+              label: string;
+              /**
+               * The value to copy when the option is selected.
+               */
+              value: string;
+          }[];
+      };
+
 // eslint-disable-next-line @typescript-eslint/require-await -- TEMP
 async function getEntitiesTabContentsRows(data: {
     /**
@@ -1135,33 +1227,42 @@ async function getEntitiesTabContentsRows(data: {
      */
     mode: ConfigConstants.views.Entities.EntitiesTabSectionMode;
     entityDimensionMappings?: Record<Dimension, bigint[]> | undefined;
-    dimensionNameIdTable?: (NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">) | undefined;
+    dimensionNameIdTable?: (NBTSchemas.NBTSchemaTypes.DimensionNameIdTable & Pick<NBT.NBT, "name">) | undefined; // FIXME: This parameter is never provided.
+    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null;
 }): Promise<JSX.Element[]> {
     // const columns = config
     switch (data.mode) {
+        // TODO (UX): Use the Intl number formatter on the displayed column values (and maybe have separate formatted and raw copy options).
         case "simple": {
             const columns = config.views.entities.modeSettings.simple.columns;
             return data.keys.map((key: KeyData): JSX.Element => {
-                function onEntryMiddleClick(_event: TargetedMouseEvent<HTMLTableRowElement>): void {
-                    data.tab.openTab(
-                        {
-                            contentType: "ActorPrefix",
-                            icon: "auto",
-                            name: key.displayKey,
-                            parentTab: data.tab,
-                            target: {
-                                type: "LevelDBEntry",
-                                key: key.rawKey,
-                            },
-                        },
-                        false
-                    );
-                }
-                return (
-                    <tr
-                        data-key={key.rawKey}
-                        onDblClick={(): void => {
-                            data.tab.openTab({
+                let copyContextMenuItemValue: CopyContextMenuItemValue | null = null as CopyContextMenuItemValue | null;
+                function Row(): JSX.Element {
+                    const [entryContextMenu_isOpen, entryContextMenu_setOpen] = useState(false);
+                    const [entryContextMenu_anchorPoint, entryContextMenu_setAnchorPoint] = useState({ x: 0, y: 0 });
+                    function onEntryRightClick(event: JSX.TargetedMouseEvent<HTMLTableRowElement>): void {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        // const clickPosition: { x: number; y: number } = {
+                        //     x: event.clientX,
+                        //     y: event.clientY,
+                        // };
+                        // console.log(clickPosition);
+
+                        copyContextMenuItemValue = null;
+                        valueCopyContextItemConfiguration: if (rowRef.current && event.target !== null && event.target instanceof Element) {
+                            const containerCell: HTMLTableCellElement | null = event.target.closest("td");
+                            if (containerCell?.parentElement !== rowRef.current) break valueCopyContextItemConfiguration;
+                            if (containerCell.dataset.copyData === undefined) break valueCopyContextItemConfiguration;
+                            copyContextMenuItemValue = JSON.parse(containerCell.dataset.copyData) as CopyContextMenuItemValue;
+                        }
+
+                        entryContextMenu_setAnchorPoint({ x: event.clientX, y: event.clientY });
+                        entryContextMenu_setOpen(true);
+                    }
+                    function onEntryMiddleClick(_event: TargetedMouseEvent<HTMLTableRowElement>): void {
+                        data.tab.openTab(
+                            {
                                 contentType: "ActorPrefix",
                                 icon: "auto",
                                 name: key.displayKey,
@@ -1170,199 +1271,496 @@ async function getEntitiesTabContentsRows(data: {
                                     type: "LevelDBEntry",
                                     key: key.rawKey,
                                 },
-                            });
-                        }}
-                        onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                            // Treat Alt+Click as a middle click.
-                            if (!event.altKey) return;
-                            onEntryMiddleClick(event);
-                        }}
-                        onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
-                            if (event.button !== 1) return;
-                            onEntryMiddleClick(event);
-                        }}
-                    >
-                        {columns.map((column: (typeof columns)[number]): JSX.Element => {
-                            switch (column) {
-                                case "DBKey":
-                                    return <td>{key.displayKey}</td>;
-                                case "Name": {
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
-                                    }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    const entityName: string | null =
-                                        key.data.parsed.value.CustomName?.type === "string" ? key.data.parsed.value.CustomName.value : null;
-                                    if (!entityName) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return <td>{entityName}</td>;
-                                }
-                                case "UUID":
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
-                                    }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return (
-                                        <td>
-                                            {key.data.parsed.value.UniqueID?.type === "long" ?
-                                                toLong(key.data.parsed.value.UniqueID.value)
-                                            :   <span style="color: red;">null</span>}
-                                        </td>
-                                    );
-                                case "TypeID":
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
-                                    }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return (
-                                        <td>
-                                            {key.data.parsed.value.identifier?.type === "string" ?
-                                                key.data.parsed.value.identifier.value
-                                            :   <span style="color: red;">null</span>}
-                                        </td>
-                                    );
-                                case "Location":
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
-                                    }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return (
-                                        <td>
-                                            {key.data.parsed.value.Pos?.type === "list" && key.data.parsed.value.Pos.value.type === "float" ?
-                                                <>
-                                                    {`${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => v.toFixed(3)).join(", ")} `}
-                                                    {key.data.parsed.value.DimensionId?.type === "int" ?
-                                                        (dimensions[key.data.parsed.value.DimensionId.value] ??
+                            },
+                            false
+                        );
+                    }
+                    const rowRef: RefObject<HTMLTableRowElement> = useRef<HTMLTableRowElement>(null);
+                    return (
+                        <>
+                            <ControlledMenu
+                                anchorPoint={entryContextMenu_anchorPoint}
+                                state={entryContextMenu_isOpen ? "open" : "closed"}
+                                direction="right"
+                                onClose={(): void => void entryContextMenu_setOpen(false)}
+                            >
+                                <MenuItem
+                                    onClick={async (): Promise<void> => {
+                                        if (!data.tab.db) return;
+                                        if (!data.tab.db.isOpen()) return;
+                                        if (!data.tab.cachedDBKeys) return;
+                                        const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
+                                        if (!deletionSuccess) {
+                                            await dialog.showMessageBox({
+                                                type: "error",
+                                                title: "Error",
+                                                message: "Something went wrong while deleting the entry.",
+                                                buttons: ["OK"],
+                                                noLink: true,
+                                            });
+                                            return;
+                                        }
+                                        data.tab.setLevelDBIsModified();
+                                        const cachedIndex: number = data.tab.cachedDBKeys.ActorPrefix.findIndex((k: Buffer): boolean => key.rawKey.equals(k));
+                                        if (cachedIndex !== -1) data.tab.cachedDBKeys.ActorPrefix.splice(cachedIndex, 1);
+                                        await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                    }}
+                                >
+                                    Delete LevelDB Entry
+                                </MenuItem>
+                                {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
+                                    <MenuItem
+                                        onClick={(_event: ContextMenu_ClickEvent): void => {
+                                            // if (!(event.syntheticEvent.currentTarget instanceof HTMLLIElement)) return;
+                                            // event.syntheticEvent.currentTarget.ariaDisabled = "true";
+                                            // event.syntheticEvent.currentTarget.classList.add("szh-menu__item--disabled");
+                                            if (copyContextMenuItemValue?.value === undefined) return;
+                                            clipboard.writeText(copyContextMenuItemValue.value);
+                                            // copyContextMenuItemValue = null;
+                                        }}
+                                        disabled={copyContextMenuItemValue?.value === undefined}
+                                    >
+                                        Copy Cell Value
+                                    </MenuItem>
+                                :   null}
+                                {!!copyContextMenuItemValue?.formatOptions && (
+                                    <SubMenu label="Copy Cell Value as...">
+                                        {...copyContextMenuItemValue.formatOptions.map(
+                                            (formatOption: NonNullable<CopyContextMenuItemValue["formatOptions"]>[number]): JSX.Element => (
+                                                <MenuItem
+                                                    onClick={(_event: ContextMenu_ClickEvent): void => {
+                                                        clipboard.writeText(formatOption.value);
+                                                        copyContextMenuItemValue = null;
+                                                    }}
+                                                >
+                                                    {formatOption.label}
+                                                </MenuItem>
+                                            )
+                                        )}
+                                    </SubMenu>
+                                )}
+                            </ControlledMenu>
+                            <tr
+                                data-key={key.rawKey}
+                                onDblClick={(): void => {
+                                    data.tab.openTab({
+                                        contentType: "ActorPrefix",
+                                        icon: "auto",
+                                        name: key.displayKey,
+                                        parentTab: data.tab,
+                                        target: {
+                                            type: "LevelDBEntry",
+                                            key: key.rawKey,
+                                        },
+                                    });
+                                }}
+                                onClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                    // Treat Alt+Click as a middle click.
+                                    if (!event.altKey) return;
+                                    onEntryMiddleClick(event);
+                                }}
+                                onAuxClick={(event: TargetedMouseEvent<HTMLTableRowElement>): void => {
+                                    if (event.button !== 1) return;
+                                    onEntryMiddleClick(event);
+                                }}
+                                onContextMenu={onEntryRightClick}
+                                ref={rowRef}
+                            >
+                                {columns.map((column: (typeof columns)[number]): JSX.Element => {
+                                    switch (column) {
+                                        case "DBKey":
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            { label: "Raw key hex", value: key.rawKey.toString("hex") },
+                                                            { label: "Display key", value: key.displayKey },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {key.displayKey}
+                                                </td>
+                                            );
+                                        case "Name": {
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.CustomName?.type !== "string") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = key.data.parsed.value.CustomName.value;
+                                            return (
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
+                                            );
+                                        }
+                                        case "UUID": {
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.UniqueID?.type !== "long") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = String(toLong(key.data.parsed.value.UniqueID.value));
+                                            return (
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
+                                            );
+                                        }
+                                        case "TypeID": {
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.identifier?.type !== "string") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const cellValue: string = key.data.parsed.value.identifier.value;
+                                            return (
+                                                <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>{cellValue}</td>
+                                            );
+                                        }
+                                        case "Location": {
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.Pos?.type !== "list" || key.data.parsed.value.Pos.value.type !== "float") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const entityDimension =
+                                                key.data.parsed.value.DimensionId?.type === "int" ?
+                                                    (dimensions[key.data.parsed.value.DimensionId.value] ??
+                                                    (data.dimensionNameIdTable ?
+                                                        ((): LooseAutocomplete<Dimension> | number => {
+                                                            try {
+                                                                return dimensionVectorDimensionToIdSync(
+                                                                    key.data.parsed.value.DimensionId.value,
+                                                                    data.dimensionNameIdTable
+                                                                );
+                                                            } catch {
+                                                                return key.data.parsed.value.DimensionId.value;
+                                                            }
+                                                        })()
+                                                    :   key.data.parsed.value.DimensionId.value))
+                                                : data.entityDimensionMappings ?
+                                                    (getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings) ?? (
+                                                        <span style="color: red;">Unknown Dimension</span>
+                                                    ))
+                                                :   <span style="color: gray;">Dimension Unavailable</span>;
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            ...(typeof entityDimension === "string" ?
+                                                                [
+                                                                    ...((
+                                                                        key.data.parsed.value.Rotation?.type === "list" &&
+                                                                        key.data.parsed.value.Rotation.value.type === "float"
+                                                                    ) ?
+                                                                        [
+                                                                            {
+                                                                                label: "TP command with dimension and rotation",
+                                                                                value: `/execute in ${entityDimension} run tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")} ${(key.data.parsed.value.Rotation.value.value as number[]).map((v: number): string => JSONB.stringify(v)).join(" ")}`,
+                                                                            },
+                                                                        ]
+                                                                    :   []),
+                                                                    {
+                                                                        label: "TP command with dimension",
+                                                                        value: `/execute in ${entityDimension} run tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")}`,
+                                                                    },
+                                                                ]
+                                                            :   []),
+                                                            ...((
+                                                                key.data.parsed.value.Rotation?.type === "list" &&
+                                                                key.data.parsed.value.Rotation.value.type === "float"
+                                                            ) ?
+                                                                [
+                                                                    {
+                                                                        label: "TP command with rotation",
+                                                                        value: `/tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")} ${(key.data.parsed.value.Rotation.value.value as number[]).map((v: number): string => JSONB.stringify(v)).join(" ")}`,
+                                                                    },
+                                                                ]
+                                                            :   []),
+                                                            {
+                                                                label: "TP command",
+                                                                value: `/tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")}`,
+                                                            },
+                                                            {
+                                                                label: "X Y Z",
+                                                                value: (key.data.parsed.value.Pos.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0"))
+                                                                    .join(" "),
+                                                            },
+                                                            {
+                                                                label: "X, Y, Z",
+                                                                value: (key.data.parsed.value.Pos.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v))
+                                                                    .join(", "),
+                                                            },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {`${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => toFixed2(v, 3)).join(", ")} `}
+                                                    {entityDimension}
+                                                </td>
+                                            );
+                                        }
+                                        case "LocationCompact": {
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.Pos?.type !== "list" || key.data.parsed.value.Pos.value.type !== "float") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            // REVIEW: The rest of the code for this column may have issues.
+                                            let entityDimensionID: number | JSX.Element | undefined =
+                                                key.data.parsed.value.DimensionId?.type === "int" ? key.data.parsed.value.DimensionId.value : undefined;
+                                            let entityDimensionNamespacedID: LooseAutocomplete<Dimension> | undefined;
+                                            if (typeof entityDimensionID === "number" && key.data.parsed.value.DimensionId?.type === "int") {
+                                                try {
+                                                    entityDimensionNamespacedID =
+                                                        dimensions[key.data.parsed.value.DimensionId.value] ??
                                                         (data.dimensionNameIdTable ?
-                                                            ((): LooseAutocomplete<Dimension> | number => {
-                                                                try {
-                                                                    return dimensionVectorDimensionToIdSync(
-                                                                        key.data.parsed.value.DimensionId.value,
-                                                                        data.dimensionNameIdTable
-                                                                    );
-                                                                } catch {
-                                                                    return key.data.parsed.value.DimensionId.value;
-                                                                }
-                                                            })()
-                                                        :   key.data.parsed.value.DimensionId.value))
-                                                    : data.entityDimensionMappings ?
-                                                        (getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings) ?? (
-                                                            <span style="color: red;">Unknown Dimension</span>
-                                                        ))
-                                                    :   <span style="color: gray;">Dimension Unavailable</span>}
-                                                </>
-                                            :   <span style="color: red;">null</span>}
-                                        </td>
-                                    );
-                                case "LocationCompact":
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
+                                                            dimensionVectorDimensionToIdSync(key.data.parsed.value.DimensionId.value, data.dimensionNameIdTable)
+                                                        :   undefined);
+                                                } catch {}
+                                            }
+                                            if (entityDimensionID === undefined) {
+                                                if (data.entityDimensionMappings) {
+                                                    entityDimensionNamespacedID = getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings);
+                                                    if (entityDimensionNamespacedID === undefined) {
+                                                        entityDimensionID = (
+                                                            <span title="Unknown Dimension" style={{ color: "red" }}>
+                                                                !
+                                                            </span>
+                                                        );
+                                                    } else {
+                                                        entityDimensionID = dimensionVectorDimensionToInt(entityDimensionNamespacedID as Dimension);
+                                                        if (entityDimensionID === -1) {
+                                                            if (data.dimensionNameIdTable) {
+                                                                entityDimensionID =
+                                                                    data.dimensionNameIdTable.value.entries.value[entityDimensionNamespacedID]?.value;
+                                                                entityDimensionID ??= (
+                                                                    <span
+                                                                        title={`Could not find numeric ID for dimension: ${entityDimensionNamespacedID}`}
+                                                                        style={{ color: "gray" }}
+                                                                    >
+                                                                        NaN
+                                                                    </span>
+                                                                );
+                                                            } else {
+                                                                entityDimensionID = (
+                                                                    <span
+                                                                        title={`Dimension namespaced ID: ${entityDimensionNamespacedID}`}
+                                                                        style={{ color: "gray" }}
+                                                                    >
+                                                                        [#]
+                                                                    </span>
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    entityDimensionID = (
+                                                        <span title="Dimension Unavailable" style={{ color: "gray" }}>
+                                                            ?
+                                                        </span>
+                                                    );
+                                                }
+                                            }
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            ...(entityDimensionNamespacedID !== undefined ?
+                                                                [
+                                                                    ...((
+                                                                        key.data.parsed.value.Rotation?.type === "list" &&
+                                                                        key.data.parsed.value.Rotation.value.type === "float"
+                                                                    ) ?
+                                                                        [
+                                                                            {
+                                                                                label: "TP command with dimension and rotation",
+                                                                                value: `/execute in ${entityDimensionNamespacedID} run tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")} ${(key.data.parsed.value.Rotation.value.value as number[]).map((v: number): string => JSONB.stringify(v)).join(" ")}`,
+                                                                            },
+                                                                        ]
+                                                                    :   []),
+                                                                    {
+                                                                        label: "TP command with dimension",
+                                                                        value: `/execute in ${entityDimensionNamespacedID} run tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")}`,
+                                                                    },
+                                                                ]
+                                                            :   []),
+                                                            ...((
+                                                                key.data.parsed.value.Rotation?.type === "list" &&
+                                                                key.data.parsed.value.Rotation.value.type === "float"
+                                                            ) ?
+                                                                [
+                                                                    {
+                                                                        label: "TP command with rotation",
+                                                                        value: `/tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")} ${(key.data.parsed.value.Rotation.value.value as number[]).map((v: number): string => JSONB.stringify(v)).join(" ")}`,
+                                                                    },
+                                                                ]
+                                                            :   []),
+                                                            {
+                                                                label: "TP command",
+                                                                value: `/tp ${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0")).join(" ")}`,
+                                                            },
+                                                            {
+                                                                label: "X Y Z",
+                                                                value: (key.data.parsed.value.Pos.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v).replace(/(?<=^-?\d+)$/, ".0"))
+                                                                    .join(" "),
+                                                            },
+                                                            {
+                                                                label: "X, Y, Z",
+                                                                value: (key.data.parsed.value.Pos.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v))
+                                                                    .join(", "),
+                                                            },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {`${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => toFixed2(v, 0)).join(",")} `}
+                                                    {entityDimensionID}
+                                                </td>
+                                            );
+                                        }
+                                        case "Rotation":
+                                            if (key.data === undefined) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: yellow;">Loading...</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data === null) {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">N/A</span>
+                                                    </td>
+                                                );
+                                            }
+                                            if (key.data.parsed.value.Rotation?.type !== "list" || key.data.parsed.value.Rotation.value.type !== "float") {
+                                                return (
+                                                    <td>
+                                                        <span style="color: red;">null</span>
+                                                    </td>
+                                                );
+                                            }
+                                            return (
+                                                <td
+                                                    data-copy-data={JSON.stringify({
+                                                        formatOptions: [
+                                                            {
+                                                                label: "Rotation TP command",
+                                                                value: `/tp ~~~ ${(key.data.parsed.value.Rotation.value.value as number[]).map((v: number): string => JSONB.stringify(v)).join(" ")}`,
+                                                            },
+                                                            {
+                                                                label: "Y X",
+                                                                value: (key.data.parsed.value.Rotation.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v))
+                                                                    .join(" "),
+                                                            },
+                                                            {
+                                                                label: "Y, X",
+                                                                value: (key.data.parsed.value.Rotation.value.value as number[])
+                                                                    .map((v: number): string => JSONB.stringify(v))
+                                                                    .join(", "),
+                                                            },
+                                                        ],
+                                                    } satisfies CopyContextMenuItemValue)}
+                                                >
+                                                    {(key.data.parsed.value.Rotation.value.value as number[])
+                                                        .map((v: number): string => JSONB.stringify(v))
+                                                        .join(", ")}
+                                                </td>
+                                            );
+                                        default:
+                                            return (
+                                                <td>
+                                                    <span style="color: red;">ERROR: MISSING COLUMN HANDLER</span>
+                                                </td>
+                                            );
                                     }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return (
-                                        <td>
-                                            {key.data.parsed.value.Pos?.type === "list" && key.data.parsed.value.Pos.value.type === "float" ?
-                                                `${(key.data.parsed.value.Pos.value.value as number[]).map((v: number): string => v.toFixed(0)).join(",")} ${
-                                                    key.data.parsed.value.DimensionId?.type === "int" ? key.data.parsed.value.DimensionId.value
-                                                    : (
-                                                        !data.entityDimensionMappings ||
-                                                        getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings) === undefined
-                                                    ) ?
-                                                        "?"
-                                                    : data.dimensionNameIdTable ?
-                                                        getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings, data.dimensionNameIdTable)!
-                                                    :   getEntityDimensionFromMappings(key.rawKey, data.entityDimensionMappings)!
-                                                }`
-                                            :   <span style="color: red;">null</span>}
-                                        </td>
-                                    );
-                                case "Rotation":
-                                    if (key.data === undefined) {
-                                        return (
-                                            <td>
-                                                <span style="color: yellow;">Loading...</span>
-                                            </td>
-                                        );
-                                    }
-                                    if (key.data === null) {
-                                        return (
-                                            <td>
-                                                <span style="color: red;">N/A</span>
-                                            </td>
-                                        );
-                                    }
-                                    return (
-                                        <td>
-                                            {key.data.parsed.value.Rotation?.type === "list" && key.data.parsed.value.Rotation.value.type === "float" ?
-                                                (key.data.parsed.value.Rotation.value.value as number[]).join(", ")
-                                            :   <span style="color: red;">null</span>}
-                                        </td>
-                                    );
-                                default:
-                                    return (
-                                        <td>
-                                            <span style="color: red;">ERROR: MISSING COLUMN HANDLER</span>
-                                        </td>
-                                    );
-                            }
-                        })}
-                    </tr>
-                );
+                                })}
+                            </tr>
+                        </>
+                    );
+                }
+                return <Row />;
             });
         }
         // TODO: Maybe add an error message here?

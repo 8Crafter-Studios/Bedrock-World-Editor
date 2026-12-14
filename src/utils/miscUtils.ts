@@ -286,3 +286,15 @@ export const nbtFormatLabels = {
     short: { big: "BE", little: "LE", littleVarint: "LEV" },
     long: { big: "Big Endian", little: "Little Endian", littleVarint: "Little Endian Varint" },
 } as const satisfies Record<"short" | "long", Record<NBTFormat, string>>;
+
+/**
+ * An improved version of {@link Number.prototype.toFixed} that preserves things like `-0`.
+ *
+ * @param value The number to stringify.
+ * @param fractionDigits Number of digits after the decimal point. Defaults to `0`.
+ * @returns The stringified number.
+ */
+export function toFixed2(value: number, fractionDigits: number = 0): string {
+    if (Object.is(value, -0)) return `-${value.toFixed(fractionDigits)}`;
+    return value.toFixed(fractionDigits);
+}

@@ -14,7 +14,12 @@
 
 -   Added Async Mode to the "View Files" tab ([#55](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/55)).
 -   LevelDB entries in the "Ticking Areas" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
+-   LevelDB entries in the "Entities" tab now have a context menu with an option to delete them ([#58](https://github.com/8Crafter-Studios/Bedrock-World-Editor/issues/58)). The context menu also has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
 -   The context menu for entries in the "Ticks" tab now has options for copying the value of the table cell that was right clicked, with multiple format options depending on the column the cell was in.
+
+## Changes
+
+-   Lots of changes to how the compact mode of the "Location" column of the "Entities" left sidebar tab displays the dimension of entities.
 
 ## Removals
 
@@ -22,8 +27,12 @@
 
 ## Fixes
 
+-   Fixed a bug where the "Location" column of the "Entities" left sidebar tab would display the numeric IDs of custom dimensions instead of their namespaced IDs.
 -   Fixed the search loading screen being offcenetered in many left sidebar tabs.
 -   The search progress of the left sidebar tabs now accounts for entries skipped by the content type filters.
+-   The "Name" column of the "Entities" left sidebar tab now displays "null" instead of "N/A" when the entity has no name tag.
+-   The "Name" column of the "Entities" left sidebar tab now displays "" instead of "N/A" when the entity has a name tag that is an empty string.
+-   The "Entities" left sidebar tab now preserves `-0` in displayed values.
 
 # v1.0.0-beta.45
 
