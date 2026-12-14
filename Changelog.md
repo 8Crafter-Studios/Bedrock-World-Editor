@@ -32,7 +32,9 @@
 -   The search progress of the left sidebar tabs now accounts for entries skipped by the content type filters.
 -   The "Name" column of the "Entities" left sidebar tab now displays "null" instead of "N/A" when the entity has no name tag.
 -   The "Name" column of the "Entities" left sidebar tab now displays "" instead of "N/A" when the entity has a name tag that is an empty string.
--   The "Entities" left sidebar tab now preserves `-0` in displayed values.
+-   The following left sidebar tabs now preserve `-0` in displayed values:
+    -   Entities
+    -   Ticking Areas
 
 # v1.0.0-beta.45
 

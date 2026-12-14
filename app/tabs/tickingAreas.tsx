@@ -1087,10 +1087,11 @@ async function getTickingAreasTabContentsRows(data: {
      * The mode of the tab.
      */
     mode: ConfigConstants.views.TickingAreas.TickingAreasTabSectionMode;
-    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null; // TODO
+    get updateTablesContents(): ((updateMode: UpdateTablesContentsMode) => Promise<void>) | null;
 }): Promise<JSX.Element[]> {
     // const columns = config
     switch (data.mode) {
+        // TODO (UX): Use the Intl number formatter on the displayed column values (and maybe have separate formatted and raw copy options).
         case "simple": {
             const columns = config.views.tickingAreas.modeSettings.simple.columns;
             return data.keys.map((key: KeyData): JSX.Element => {
@@ -1331,20 +1332,20 @@ async function getTickingAreasTabContentsRows(data: {
                                                                 {
                                                                     label: "X Z",
                                                                     value: [key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
-                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .map((v: number): string => v.toString())
                                                                         .join(" "),
                                                                 },
                                                                 {
                                                                     label: "X,Z",
                                                                     value: [key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
-                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .map((v: number): string => v.toString())
                                                                         .join(","),
                                                                 },
                                                             ],
                                                         } satisfies CopyContextMenuItemValue)}
                                                     >
                                                         {[key.data.parsed.value.MinX.value, key.data.parsed.value.MinZ.value]
-                                                            .map((v: number): string => v.toFixed(0))
+                                                            .map((v: number): string => v.toString())
                                                             .join(",")}
                                                     </td>
                                                 );
@@ -1377,20 +1378,20 @@ async function getTickingAreasTabContentsRows(data: {
                                                                 {
                                                                     label: "X Z",
                                                                     value: [key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
-                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .map((v: number): string => v.toString())
                                                                         .join(" "),
                                                                 },
                                                                 {
                                                                     label: "X,Z",
                                                                     value: [key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
-                                                                        .map((v: number): string => v.toFixed(0))
+                                                                        .map((v: number): string => v.toString())
                                                                         .join(","),
                                                                 },
                                                             ],
                                                         } satisfies CopyContextMenuItemValue)}
                                                     >
                                                         {[key.data.parsed.value.MaxX.value, key.data.parsed.value.MaxZ.value]
-                                                            .map((v: number): string => v.toFixed(0))
+                                                            .map((v: number): string => v.toString())
                                                             .join(",")}
                                                     </td>
                                                 );
@@ -1455,7 +1456,7 @@ async function getTickingAreasTabContentsRows(data: {
                                                         </td>
                                                     );
                                                 }
-                                                const cellValue: string = String(key.data.parsed.value.MaxDistToPlayers.value);
+                                                const cellValue: string = JSONB.stringify(key.data.parsed.value.MaxDistToPlayers.value); // JSONB preserves -0, NaN, Infinity, and -Infinity.
                                                 return (
                                                     <td data-copy-data={JSON.stringify({ value: cellValue } satisfies CopyContextMenuItemValue)}>
                                                         {cellValue}
