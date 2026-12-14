@@ -38,6 +38,7 @@
     -   Ticking Areas
     -   Players
 -   `-0` is now preserved when copying the location of a player on the 2D world map.
+-   The `Delete LevelDB Entry` and `Delete File` options in the context menu of entries in the left sidebar tabs are now hidden in read-only mode.
 
 # v1.0.0-beta.45
 

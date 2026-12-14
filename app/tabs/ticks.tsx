@@ -1575,32 +1575,34 @@ async function getTicksTabContentsRows(data: {
                                 direction="right"
                                 onClose={(): void => void entryContextMenu_setOpen(false)}
                             >
-                                <MenuItem
-                                    onClick={async (): Promise<void> => {
-                                        if (!data.tab.db) return;
-                                        if (!data.tab.db.isOpen()) return;
-                                        if (!data.tab.cachedDBKeys) return;
-                                        const deletionSuccess: boolean = await data.tab.db.delete(randomTickKey.rawKey);
-                                        if (!deletionSuccess) {
-                                            await dialog.showMessageBox({
-                                                type: "error",
-                                                title: "Error",
-                                                message: "Something went wrong while deleting the entry.",
-                                                buttons: ["OK"],
-                                                noLink: true,
-                                            });
-                                            return;
-                                        }
-                                        data.tab.setLevelDBIsModified();
-                                        const cachedIndex: number = data.tab.cachedDBKeys.RandomTicks.findIndex((key: Buffer): boolean =>
-                                            randomTickKey.rawKey.equals(key)
-                                        );
-                                        if (cachedIndex !== -1) data.tab.cachedDBKeys.RandomTicks.splice(cachedIndex, 1);
-                                        await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
-                                    }}
-                                >
-                                    Delete LevelDB Entry
-                                </MenuItem>
+                                {!data.tab.readonly && (
+                                    <MenuItem
+                                        onClick={async (): Promise<void> => {
+                                            if (!data.tab.db) return;
+                                            if (!data.tab.db.isOpen()) return;
+                                            if (!data.tab.cachedDBKeys) return;
+                                            const deletionSuccess: boolean = await data.tab.db.delete(randomTickKey.rawKey);
+                                            if (!deletionSuccess) {
+                                                await dialog.showMessageBox({
+                                                    type: "error",
+                                                    title: "Error",
+                                                    message: "Something went wrong while deleting the entry.",
+                                                    buttons: ["OK"],
+                                                    noLink: true,
+                                                });
+                                                return;
+                                            }
+                                            data.tab.setLevelDBIsModified();
+                                            const cachedIndex: number = data.tab.cachedDBKeys.RandomTicks.findIndex((key: Buffer): boolean =>
+                                                randomTickKey.rawKey.equals(key)
+                                            );
+                                            if (cachedIndex !== -1) data.tab.cachedDBKeys.RandomTicks.splice(cachedIndex, 1);
+                                            await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                        }}
+                                    >
+                                        Delete LevelDB Entry
+                                    </MenuItem>
+                                )}
                                 {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
                                     <MenuItem
                                         onClick={(_event: ContextMenu_ClickEvent): void => {
@@ -1793,33 +1795,35 @@ async function getTicksTabContentsRows(data: {
                                 direction="right"
                                 onClose={(): void => void entryContextMenu_setOpen(false)}
                             >
-                                <MenuItem
-                                    onClick={async (): Promise<void> => {
-                                        if (!data.tab.db) return;
-                                        if (!data.tab.db.isOpen()) return;
-                                        if (!data.tab.cachedDBKeys) return;
-                                        // IDEA: Add a confirmation dialog here before deleting the entry, and make it able to be disabled in the config.
-                                        const deletionSuccess: boolean = await data.tab.db.delete(pendingTickKey.rawKey);
-                                        if (!deletionSuccess) {
-                                            await dialog.showMessageBox({
-                                                type: "error",
-                                                title: "Error",
-                                                message: "Something went wrong while deleting the entry.",
-                                                buttons: ["OK"],
-                                                noLink: true,
-                                            });
-                                            return;
-                                        }
-                                        data.tab.setLevelDBIsModified();
-                                        const cachedIndex: number = data.tab.cachedDBKeys.PendingTicks.findIndex((key: Buffer): boolean =>
-                                            pendingTickKey.rawKey.equals(key)
-                                        );
-                                        if (cachedIndex !== -1) data.tab.cachedDBKeys.PendingTicks.splice(cachedIndex, 1);
-                                        await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
-                                    }}
-                                >
-                                    Delete LevelDB Entry
-                                </MenuItem>
+                                {!data.tab.readonly && (
+                                    <MenuItem
+                                        onClick={async (): Promise<void> => {
+                                            if (!data.tab.db) return;
+                                            if (!data.tab.db.isOpen()) return;
+                                            if (!data.tab.cachedDBKeys) return;
+                                            // IDEA: Add a confirmation dialog here before deleting the entry, and make it able to be disabled in the config.
+                                            const deletionSuccess: boolean = await data.tab.db.delete(pendingTickKey.rawKey);
+                                            if (!deletionSuccess) {
+                                                await dialog.showMessageBox({
+                                                    type: "error",
+                                                    title: "Error",
+                                                    message: "Something went wrong while deleting the entry.",
+                                                    buttons: ["OK"],
+                                                    noLink: true,
+                                                });
+                                                return;
+                                            }
+                                            data.tab.setLevelDBIsModified();
+                                            const cachedIndex: number = data.tab.cachedDBKeys.PendingTicks.findIndex((key: Buffer): boolean =>
+                                                pendingTickKey.rawKey.equals(key)
+                                            );
+                                            if (cachedIndex !== -1) data.tab.cachedDBKeys.PendingTicks.splice(cachedIndex, 1);
+                                            await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                        }}
+                                    >
+                                        Delete LevelDB Entry
+                                    </MenuItem>
+                                )}
                                 {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
                                     <MenuItem
                                         onClick={(_event: ContextMenu_ClickEvent): void => {

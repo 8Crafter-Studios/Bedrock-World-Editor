@@ -1144,32 +1144,34 @@ async function getTickingAreasTabContentsRows(data: {
                                     direction="right"
                                     onClose={(): void => void entryContextMenu_setOpen(false)}
                                 >
-                                    <MenuItem
-                                        onClick={async (): Promise<void> => {
-                                            if (!data.tab.db) return;
-                                            if (!data.tab.db.isOpen()) return;
-                                            if (!data.tab.cachedDBKeys) return;
-                                            const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
-                                            if (!deletionSuccess) {
-                                                await dialog.showMessageBox({
-                                                    type: "error",
-                                                    title: "Error",
-                                                    message: "Something went wrong while deleting the entry.",
-                                                    buttons: ["OK"],
-                                                    noLink: true,
-                                                });
-                                                return;
-                                            }
-                                            data.tab.setLevelDBIsModified();
-                                            const cachedIndex: number = data.tab.cachedDBKeys.TickingArea.findIndex((k: Buffer): boolean =>
-                                                key.rawKey.equals(k)
-                                            );
-                                            if (cachedIndex !== -1) data.tab.cachedDBKeys.TickingArea.splice(cachedIndex, 1);
-                                            await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
-                                        }}
-                                    >
-                                        Delete LevelDB Entry
-                                    </MenuItem>
+                                    {!data.tab.readonly && (
+                                        <MenuItem
+                                            onClick={async (): Promise<void> => {
+                                                if (!data.tab.db) return;
+                                                if (!data.tab.db.isOpen()) return;
+                                                if (!data.tab.cachedDBKeys) return;
+                                                const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
+                                                if (!deletionSuccess) {
+                                                    await dialog.showMessageBox({
+                                                        type: "error",
+                                                        title: "Error",
+                                                        message: "Something went wrong while deleting the entry.",
+                                                        buttons: ["OK"],
+                                                        noLink: true,
+                                                    });
+                                                    return;
+                                                }
+                                                data.tab.setLevelDBIsModified();
+                                                const cachedIndex: number = data.tab.cachedDBKeys.TickingArea.findIndex((k: Buffer): boolean =>
+                                                    key.rawKey.equals(k)
+                                                );
+                                                if (cachedIndex !== -1) data.tab.cachedDBKeys.TickingArea.splice(cachedIndex, 1);
+                                                await data.updateTablesContents?.(UpdateTablesContentsMode.ReloadKeysAndTablesContents);
+                                            }}
+                                        >
+                                            Delete LevelDB Entry
+                                        </MenuItem>
+                                    )}
                                     {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
                                         <MenuItem
                                             onClick={(_event: ContextMenu_ClickEvent): void => {

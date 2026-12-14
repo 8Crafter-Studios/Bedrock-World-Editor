@@ -28,6 +28,9 @@ import Notice from "../components/Notice";
 import { createObservable, stringifyError, type Observable } from "../../src/utils/miscUtils";
 import { TabContentsCell_NBTArraySizeLimitExceeded } from "../components/tabContentsCellPresets";
 
+// IDEA: Add an import from behavior pack/add-on button.
+// IDEA: Add an export to behavior pack button.
+
 /**
  * Props for the {@link StructuresTab} component.
  */

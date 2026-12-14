@@ -167,10 +167,12 @@ export const viewFilesTabSearchSyntax: SearchSyntaxHelpInfo = {
             ],
         },
         contents: {
+            // FIXME: There the <code> elements here are rendered as plain text.
             description:
                 "Searches the LevelDB entry value. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.",
         },
         nbt: {
+            // FIXME: There the <code> elements here are rendered as plain text.
             description:
                 "Searches the NBT data of entries. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.",
             extendedDescription: (
@@ -2669,33 +2671,35 @@ async function getViewFilesTabContentsRows(data: {
                                 direction="right"
                                 onClose={(): void => void entryContextMenu_setOpen(false)}
                             >
-                                <MenuItem
-                                    onClick={async (): Promise<void> => {
-                                        if (!data.tab.db) return;
-                                        if (!data.tab.db.isOpen()) return;
-                                        if (!data.tab.cachedDBKeys) return;
-                                        // IDEA: Add a confirmation dialog here before deleting the entry, and make it able to be disabled in the config.
-                                        const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
-                                        if (!deletionSuccess) {
-                                            await dialog.showMessageBox({
-                                                type: "error",
-                                                title: "Error",
-                                                message: "Something went wrong while deleting the entry.",
-                                                buttons: ["OK"],
-                                                noLink: true,
-                                            });
-                                            return;
-                                        }
-                                        data.tab.setLevelDBIsModified();
-                                        const cachedIndex: number = data.tab.cachedDBKeys[key.contentType].findIndex((cachedKey: Buffer): boolean =>
-                                            key.rawKey.equals(cachedKey)
-                                        );
-                                        if (cachedIndex !== -1) data.tab.cachedDBKeys[key.contentType].splice(cachedIndex, 1);
-                                        void data.updateTablesContents?.(true);
-                                    }}
-                                >
-                                    Delete LevelDB Entry
-                                </MenuItem>
+                                {!data.tab.readonly && (
+                                    <MenuItem
+                                        onClick={async (): Promise<void> => {
+                                            if (!data.tab.db) return;
+                                            if (!data.tab.db.isOpen()) return;
+                                            if (!data.tab.cachedDBKeys) return;
+                                            // IDEA: Add a confirmation dialog here before deleting the entry, and make it able to be disabled in the config.
+                                            const deletionSuccess: boolean = await data.tab.db.delete(key.rawKey);
+                                            if (!deletionSuccess) {
+                                                await dialog.showMessageBox({
+                                                    type: "error",
+                                                    title: "Error",
+                                                    message: "Something went wrong while deleting the entry.",
+                                                    buttons: ["OK"],
+                                                    noLink: true,
+                                                });
+                                                return;
+                                            }
+                                            data.tab.setLevelDBIsModified();
+                                            const cachedIndex: number = data.tab.cachedDBKeys[key.contentType].findIndex((cachedKey: Buffer): boolean =>
+                                                key.rawKey.equals(cachedKey)
+                                            );
+                                            if (cachedIndex !== -1) data.tab.cachedDBKeys[key.contentType].splice(cachedIndex, 1);
+                                            void data.updateTablesContents?.(true);
+                                        }}
+                                    >
+                                        Delete LevelDB Entry
+                                    </MenuItem>
+                                )}
                                 {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
                                     <MenuItem
                                         onClick={(_event: ContextMenu_ClickEvent): void => {
@@ -2863,19 +2867,21 @@ async function getViewFilesTabContentsRows(data: {
                                 direction="right"
                                 onClose={(): void => void entryContextMenu_setOpen(false)}
                             >
-                                {/* TODO (Very Important): Add options here for opening the file in externally or revealing it in the user's file manager. */}
-                                <MenuItem
-                                    onClick={async (): Promise<void> => {
-                                        const filePath: string = path.join(data.tab.tempPath ?? data.tab.path, key.file);
-                                        if (!existsSync(filePath)) return;
-                                        // IDEA: Add a confirmation dialog here before deleting the file, and make it able to be disabled in the config.
-                                        await rm(filePath, { recursive: true, force: true });
-                                        data.tab.setFileAsModified(key.file); // REVIEW: Maybe this should be marked in a different way?
-                                        void data.updateTablesContents?.(true);
-                                    }}
-                                >
-                                    Delete File
-                                </MenuItem>
+                                {/* TODO (Very Important): Add options here for opening the file externally or revealing it in the user's file manager. */}
+                                {!data.tab.readonly && (
+                                    <MenuItem
+                                        onClick={async (): Promise<void> => {
+                                            const filePath: string = path.join(data.tab.tempPath ?? data.tab.path, key.file);
+                                            if (!existsSync(filePath)) return;
+                                            // IDEA: Add a confirmation dialog here before deleting the file, and make it able to be disabled in the config.
+                                            await rm(filePath, { recursive: true, force: true });
+                                            data.tab.setFileAsModified(key.file); // REVIEW: Maybe this should be marked in a different way?
+                                            void data.updateTablesContents?.(true);
+                                        }}
+                                    >
+                                        Delete File
+                                    </MenuItem>
+                                )}
                                 {!copyContextMenuItemValue || copyContextMenuItemValue.value !== undefined || !copyContextMenuItemValue.formatOptions ?
                                     <MenuItem
                                         onClick={(_event: ContextMenu_ClickEvent): void => {
