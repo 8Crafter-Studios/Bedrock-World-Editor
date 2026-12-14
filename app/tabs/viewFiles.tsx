@@ -598,7 +598,12 @@ async function getViewFilesTabContents(tab: TabManagerTab, signal: AbortSignal):
         "__FORCE_ASYNC_KEY_MODE__" in window ? !!window.__FORCE_ASYNC_KEY_MODE__
         : config.useAsyncModeInEntryViews === "auto" ?
             Math.max(leveldbKeys.length, fileKeys.length) >= config.asyncModeEntryThreshold ||
-            Object.values(tab.cachedDBKeys!).reduce((a: number, b: Buffer[]): number => a + b.length, 0) >= config.asyncModeTotalKeyCountThreshold
+            !!(
+                tab.db &&
+                !(hasLevelDBOpenFailure || tab.corruptedDBError) &&
+                tab.cachedDBKeys &&
+                Object.values(tab.cachedDBKeys).reduce((a: number, b: Buffer[]): number => a + b.length, 0) >= config.asyncModeTotalKeyCountThreshold
+            )
         :   config.useAsyncModeInEntryViews;
     let mode: ConfigConstants.views.ViewFiles.ViewFilesTabMode =
         tab.db ?
