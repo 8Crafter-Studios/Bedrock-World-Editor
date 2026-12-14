@@ -29,9 +29,10 @@ import { viewFilesTabSearchSyntax } from "./viewFiles";
 import Notice from "../components/Notice";
 import { ControlledMenu, MenuItem, SubMenu, type ClickEvent as ContextMenu_ClickEvent } from "@szhsin/react-menu";
 import { clipboard, dialog } from "@electron/remote";
+import UnderConstruction from "../components/UnderConstruction";
 
 // TODO (Important): Add the updated error screens and checks (and LevelDB open failure/corruption check) that tabs like the Players tab have.
-// TODO: Add under construction screen for when the LevelDB is not present, to show that it will support tabs without a LevelDB in the future (for versions prior to Pocket Edition Alpha v0.9.0).
+// TODO: Add support for tabs without a LevelDB (for versions prior to Pocket Edition Alpha v0.9.0).
 // TODO: Add under construction screen for when there are Entities LevelDB keys but not ActorPrefix LevelDB keys, to show that it will support those in the future but doesn't yet.
 
 /**
@@ -196,7 +197,14 @@ const entitiesTabSearchSyntax: SearchSyntaxHelpInfo = {
  * @returns The JSX element.
  */
 export default function EntitiesTab(props: EntitiesTabProps): JSX.SpecificElement<"div"> {
-    if (!props.tab.db) return <div>The entities sub-tab is not supported for this tab, there is no associated LevelDB.</div>;
+    if (!props.tab.db) {
+        return (
+            <UnderConstruction
+                subtitle="Support for worlds without a LevelDB not implemented for this tab yet."
+                detail="This tab does not currently support worlds without a LevelDB, but it will in a future update."
+            />
+        );
+    }
     const containerRef: RefObject<HTMLTableElement> = useRef<HTMLTableElement>(null);
     const loadingScreenMessageContainerRef: RefObject<HTMLDivElement> = useRef<HTMLDivElement>(null);
     const abortController: AbortController = new AbortController();
