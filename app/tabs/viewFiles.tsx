@@ -42,9 +42,8 @@ export const viewFilesTabSearchSyntax: SearchSyntaxHelpInfo = {
     bodyText: (
         <>
             <p>
-                Plain text without a filter will be used to search the human-readable LevelDB key (the one displayed in the DB Key column) and non-NBT file
-                contents (to search all file contents, use the <code>contents</code>, and to search just the human-readable LevelDB keys, use the{" "}
-                <code>dbkey</code> filter).
+                Plain text without a filter will be used to search the human-readable LevelDB key (the one displayed in the DB Key column) (to search all
+                entry/file contents, use the <code>contents</code>, and to search just the human-readable LevelDB keys, use the <code>dbkey</code> filter).
             </p>
             <p>
                 Prefixing text with one of the prefix operators (listed below) will cause it to have that operator applied to it. If you need to have a prefix
