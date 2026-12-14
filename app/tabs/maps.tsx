@@ -1464,7 +1464,7 @@ async function getMapsTabContentsRows(data: {
                                                     );
                                                 }
                                                 const cellValue: string = `${[key.data.parsed.value.xCenter.value, key.data.parsed.value.zCenter.value]
-                                                    .map((v: number): string => v.toFixed(3))
+                                                    .map((v: number): string => v.toString())
                                                     .join(", ")} ${
                                                     key.data.parsed.value.dimension?.type === "byte" ?
                                                         (dimensions[key.data.parsed.value.dimension.value] ?? key.data.parsed.value.dimension.value)
@@ -1503,7 +1503,7 @@ async function getMapsTabContentsRows(data: {
                                                     );
                                                 }
                                                 const cellValue: string = `${[key.data.parsed.value.xCenter.value, key.data.parsed.value.zCenter.value]
-                                                    .map((v: number): string => v.toFixed(0))
+                                                    .map((v: number): string => v.toString())
                                                     .join(",")} ${
                                                     key.data.parsed.value.dimension?.type === "byte" ? key.data.parsed.value.dimension.value : "?"
                                                 }`;
@@ -1644,7 +1644,7 @@ async function getMapsTabContentsRows(data: {
                                                         </td>
                                                     );
                                                 }
-                                                const cellValue: string = key.data.parsed.value.scale.value.toFixed(3);
+                                                const cellValue: string = key.data.parsed.value.scale.value.toString();
                                                 return (
                                                     <td
                                                         data-copy-data={JSON.stringify({

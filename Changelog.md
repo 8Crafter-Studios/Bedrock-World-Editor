@@ -29,6 +29,8 @@
 ## Fixes
 
 -   Fixed a bug where the "Location" column of the "Entities" left sidebar tab would display the numeric IDs of custom dimensions instead of their namespaced IDs.
+-   Fixed a bug where the "Location" column of the "Maps" left sidebar tab would display the coordinates to 3 decimal places even though they are always integers.
+-   Fixed a bug where the "Scale" column of the "Maps" left sidebar tab would display the scale to 3 decimal places even though it is always an integer.
 -   Fixed the search loading screen being offcenetered in many left sidebar tabs.
 -   The search progress of the left sidebar tabs now accounts for entries skipped by the content type filters.
 -   The "Name" column of the "Entities" left sidebar tab now displays "null" instead of "N/A" when the entity has no name tag.
