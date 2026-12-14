@@ -19,6 +19,7 @@
 
 ## Changes
 
+-   When copying the location of a player on the 2D world map, whole number coordinates now have a `.0` appended so that if those coordinates are used in Minecraft, Minecraft doesn't treat it as `.5`.
 -   Lots of changes to how the compact mode of the "Location" column of the "Entities" left sidebar tab displays the dimension of entities.
 
 ## Removals
@@ -36,6 +37,7 @@
     -   Entities
     -   Ticking Areas
     -   Players
+-   `-0` is now preserved when copying the location of a player on the 2D world map.
 
 # v1.0.0-beta.45
 

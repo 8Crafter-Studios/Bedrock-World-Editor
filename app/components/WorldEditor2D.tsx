@@ -6531,7 +6531,13 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${meta.serverValue.value.Pos.value.value[0] ?? NaN} ${meta.serverValue.value.Pos.value.value[1] ?? NaN} ${meta.serverValue.value.Pos.value.value[2] ?? NaN}`
+                                                `${JSONB.stringify(meta.serverValue.value.Pos.value.value[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[2] ?? NaN).replace(/(?<=^-?\d+)$/, ".0")}`
                                             );
                                         }}
                                     >
@@ -6618,7 +6624,13 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${meta.serverValue.value.Pos.value.value[0] ?? NaN} ${meta.serverValue.value.Pos.value.value[1] ?? NaN} ${meta.serverValue.value.Pos.value.value[2] ?? NaN}`
+                                                `${JSONB.stringify(meta.serverValue.value.Pos.value.value[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[2] ?? NaN).replace(/(?<=^-?\d+)$/, ".0")}`
                                             );
                                         }}
                                     >
@@ -6697,7 +6709,13 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${meta.serverValue.value.Pos.value.value[0] ?? NaN} ${meta.serverValue.value.Pos.value.value[1] ?? NaN} ${meta.serverValue.value.Pos.value.value[2] ?? NaN}`
+                                                `${JSONB.stringify(meta.serverValue.value.Pos.value.value[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[2] ?? NaN).replace(/(?<=^-?\d+)$/, ".0")}`
                                             );
                                         }}
                                     >
@@ -6791,7 +6809,16 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[0] ?? NaN} ${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[1] ?? NaN} ${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[2] ?? NaN}`
+                                                `${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[2] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )}`
                                             );
                                         }}
                                     >
@@ -7084,7 +7111,16 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[0] ?? NaN} ${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[1] ?? NaN} ${(meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[2] ?? NaN}`
+                                                `${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify((meta.serverValue.value.Pos.value.value as number[]) /* TEMP */[2] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )}`
                                             );
                                         }}
                                     >
@@ -7373,7 +7409,13 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
                                         onClick={(): void => {
                                             if (meta.serverValue.value.Pos?.type !== "list" || meta.serverValue.value.Pos.value.type !== "float") return;
                                             clipboard.writeText(
-                                                `${meta.serverValue.value.Pos.value.value[0] ?? NaN} ${meta.serverValue.value.Pos.value.value[1] ?? NaN} ${meta.serverValue.value.Pos.value.value[2] ?? NaN}`
+                                                `${JSONB.stringify(meta.serverValue.value.Pos.value.value[0] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[1] ?? NaN).replace(
+                                                    /(?<=^-?\d+)$/,
+                                                    ".0"
+                                                )} ${JSONB.stringify(meta.serverValue.value.Pos.value.value[2] ?? NaN).replace(/(?<=^-?\d+)$/, ".0")}`
                                             );
                                         }}
                                     >
