@@ -52,6 +52,16 @@ This is a list of add-ons that the Bedrock World Editor has integrations with.--
 
 [![Bedrock World Editor showcase video](https://img.youtube.com/vi/c3x2mJeebRM/0.jpg)](https://www.youtube.com/watch?v=c3x2mJeebRM)
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=8Crafter-Studios%2Fbedrock-world-editor&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=8Crafter-Studios/bedrock-world-editor&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=8Crafter-Studios/bedrock-world-editor&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=8Crafter-Studios/bedrock-world-editor&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## Building Locally
 
 If you want to build the app locally, do the following:
