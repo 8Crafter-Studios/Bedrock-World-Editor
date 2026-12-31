@@ -167,14 +167,12 @@ export const viewFilesTabSearchSyntax: SearchSyntaxHelpInfo = {
             ],
         },
         contents: {
-            // FIXME: There the <code> elements here are rendered as plain text.
             description:
-                "Searches the LevelDB entry value. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.",
+                <>Searches the LevelDB entry value. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.</>,
         },
         nbt: {
-            // FIXME: There the <code> elements here are rendered as plain text.
             description:
-                "Searches the NBT data of entries. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.",
+                <>Searches the NBT data of entries. This will cause searching to take a lot longer on larger worlds, it is highly recommended to use a <code>type</code> or <code>typegroup</code> filter to limit the search.</>,
             extendedDescription: (
                 <>
                     <p>

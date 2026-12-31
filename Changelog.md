@@ -12,6 +12,13 @@
 -   The "+" and settings buttons on the mobile friendly layout of the start screen are now black instead of white when in light mode.
 -   The delete buttons to the right of the entries in the data folders settings are now black instead of white when in light mode.
 -   Fixed a bug where the pack icons in the "Packs" tab and map previews in the "Maps" tab wouldn't render when the screen width was too small due to the column width shrinking below `128px`, the column now has a minimum width of `128px`.
+-   Fixed a bug where the `<code>` HTML tags in the description of the `nbt` query (and `contents` query for the "View Files" left sidebar tab) in the main page of the search syntax help info menus of the following left sidebar tabs were rendered as plain text:
+    -   Players
+    -   Entities
+    -   Maps
+    -   Ticks
+    -   Ticking Areas
+    -   View Files
 
 # v1.0.0-beta.46
 

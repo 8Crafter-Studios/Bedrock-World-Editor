@@ -72,7 +72,7 @@ export interface SearchSyntaxHelpInfo {
             /**
              * The description of this filter.
              */
-            description: string;
+            description: string | JSX.Element;
             /**
              * The extended description of this filter.
              *
