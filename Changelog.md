@@ -1,10 +1,8 @@
-<!-- # v1.0.0
+# v1.0.0-rc.1
 
 ## Additions
 
--   Windows builds are now code signed. -->
-
-# v1.0.0-rc.1
+-   Windows builds are now code signed.
 
 ## Fixes
 
