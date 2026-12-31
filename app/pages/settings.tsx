@@ -1552,6 +1552,7 @@ function MinecraftWorldFoldersOption(props: MinecraftWorldFoldersOptionProps): J
                                 aria-hidden="true"
                                 style={{
                                     imageRendering: "pixelated",
+                                    filter: "invert()",
                                     width: "24px",
                                     height: "24px",
                                 }}
@@ -1566,7 +1567,7 @@ function MinecraftWorldFoldersOption(props: MinecraftWorldFoldersOptionProps): J
                                 aria-hidden="true"
                                 style={{
                                     imageRendering: "pixelated",
-                                    filter: "invert()",
+                                    filter: "invert()", // TEMP: This is just until proper styling is added to these settings.
                                     width: "24px",
                                     height: "24px",
                                 }}
