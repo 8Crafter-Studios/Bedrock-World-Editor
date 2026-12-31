@@ -4,6 +4,12 @@
 
 -   Windows builds are now code signed. -->
 
+# v1.0.0-rc.1
+
+## Fixes
+
+-   Fixed a bug where the image used for corrupted or errored chunks on the 2D world map was not scaled properly and as such was rendered very brokenly.
+
 # v1.0.0-beta.46
 
 ## Critical Fixes

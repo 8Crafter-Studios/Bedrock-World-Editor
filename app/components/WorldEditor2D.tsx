@@ -3779,7 +3779,7 @@ export function WorldEditor2D(props: WorldEditor2DRendererProps): JSX.Element {
 
         // FIXME: The error image tile is broken, it does not properly adjust to the scale.
         const errorImageData: ImageData = fallbackErrorChunkImageData ?? generateErrorImageData();
-        const errorTile: Uint8ClampedArray = scaleNearest(errorImageData.data, errorImageData.width, errorImageData.height, tileSizePx).data;
+        const errorTile: Uint8ClampedArray = scaleNearest(errorImageData.data, errorImageData.width, errorImageData.height, placeholderTileSize).data;
 
         const minChunkX: number = Math.floor(bounds.min.x);
         const maxChunkX: number = Math.ceil(bounds.max.x);
