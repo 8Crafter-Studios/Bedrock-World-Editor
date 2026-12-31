@@ -9,6 +9,7 @@
 ## Fixes
 
 -   Fixed a bug where the image used for corrupted or errored chunks on the 2D world map was not scaled properly and as such was rendered very brokenly.
+-   The "+" and settings buttons on the mobile friendly layout of the start screen are now black instead of white when in light mode.
 
 # v1.0.0-beta.46
 

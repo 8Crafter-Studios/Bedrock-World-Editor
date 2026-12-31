@@ -1804,7 +1804,7 @@ export function StartScreenContents(): JSX.Element {
                                 openMenu_setOpen(true);
                             }}
                         >
-                            <img aria-hidden="true" class="piximg" src="resource://images/ui/glyphs/icon-plus.png" />
+                            <img aria-hidden="true" class="piximg invert_on_light_theme" src="resource://images/ui/glyphs/icon-plus.png" />
                         </a>
                     </div>
                     <div class="mainMenuAppInfoNavbarRightButton" style="float: right; height: -webkit-fill-available; align-content: center;">
@@ -1814,7 +1814,7 @@ export function StartScreenContents(): JSX.Element {
                                 tabManager.switchTab("settings");
                             }}
                         >
-                            <img aria-hidden="true" class="piximg" src="resource://images/ui/glyphs/config.png" />
+                            <img aria-hidden="true" class="piximg invert_on_light_theme" src="resource://images/ui/glyphs/config.png" />
                         </a>
                     </div>
                 </div>
