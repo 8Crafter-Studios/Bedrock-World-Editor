@@ -11,6 +11,7 @@
 -   Fixed a bug where the image used for corrupted or errored chunks on the 2D world map was not scaled properly and as such was rendered very brokenly.
 -   The "+" and settings buttons on the mobile friendly layout of the start screen are now black instead of white when in light mode.
 -   The delete buttons to the right of the entries in the data folders settings are now black instead of white when in light mode.
+-   Fixed a bug where the pack icons in the "Packs" tab and map previews in the "Maps" tab wouldn't render when the screen width was too small due to the column width shrinking below `128px`, the column now has a minimum width of `128px`.
 
 # v1.0.0-beta.46
 

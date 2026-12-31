@@ -2196,7 +2196,7 @@ async function getPacksTabContentsRows(data: {
                                                             packIconContextMenu_setOpen(true);
                                                         }
                                                         return (
-                                                            <td style={{ width: "128px" }}>
+                                                            <td style={{ width: "128px", minWidth: "128px" }}>
                                                                 <div
                                                                     style={{
                                                                         display: "flex",
@@ -3016,7 +3016,7 @@ async function getPacksTabContentsRows(data: {
                                                             packIconContextMenu_setOpen(true);
                                                         }
                                                         return (
-                                                            <td style={{ width: "128px" }}>
+                                                            <td style={{ width: "128px", minWidth: "128px" }}>
                                                                 <div
                                                                     style={{
                                                                         display: "flex",
@@ -3846,7 +3846,7 @@ async function getPacksTabContentsRows(data: {
                                                             packIconContextMenu_setOpen(true);
                                                         }
                                                         return (
-                                                            <td style={{ width: "128px" }}>
+                                                            <td style={{ width: "128px", minWidth: "128px" }}>
                                                                 <div
                                                                     style={{
                                                                         display: "flex",
@@ -4681,7 +4681,7 @@ async function getPacksTabContentsRows(data: {
                                                             packIconContextMenu_setOpen(true);
                                                         }
                                                         return (
-                                                            <td style={{ width: "128px" }}>
+                                                            <td style={{ width: "128px", minWidth: "128px" }}>
                                                                 <div
                                                                     style={{
                                                                         display: "flex",

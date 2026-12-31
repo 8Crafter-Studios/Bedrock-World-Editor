@@ -1674,7 +1674,7 @@ async function getMapsTabContentsRows(data: {
                                                     );
                                                 }
                                                 return (
-                                                    <td style={{ width: "128px" }}>
+                                                    <td style={{ width: "128px", minWidth: "128px" }}>
                                                         {
                                                             <MapEditor
                                                                 dataStorageObject={{
