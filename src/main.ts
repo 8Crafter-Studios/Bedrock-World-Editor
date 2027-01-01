@@ -40,7 +40,7 @@ function openAboutWindow(parentWindow?: BrowserWindow): BrowserWindow {
                 path.join(__dirname, "../../resources/icon.png")
             :   path.join(process.resourcesPath, "resources/icon.png") /* path.join(__dirname, (isDev ? "../../" : "") + "resources/icon.png"), */,
         product_name: "Bedrock World Editor",
-        copyright: "Copyright (c) 2025-2026 8Crafter Studios",
+        copyright: "Copyright (c) 2025-2027 8Crafter Studios",
         adjust_window_size: true,
         use_version_info: [
             ["app", app.getVersion() + (VERSION_BUILD !== null ? `+${VERSION_BUILD}` : "") + (isDev ? "*" : "")],

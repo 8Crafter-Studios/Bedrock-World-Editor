@@ -1,3 +1,7 @@
+# v1.0.0
+
+-   Full release
+
 # v1.0.0-rc.1
 
 ## Additions

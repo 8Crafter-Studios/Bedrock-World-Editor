@@ -54,7 +54,7 @@ const config: ForgeConfig = {
             :   */ undefined!,
         appBundleId: "com.8crafter.bedrock-world-editor",
         appCategoryType: "public.app-category.developer-tools",
-        appCopyright: "Copyright © 2025-2026 8Crafter Studios",
+        appCopyright: "Copyright © 2025-2027 8Crafter Studios",
     },
     rebuildConfig: { extraModules: ["@electron/remote"] /* , ignoreModules: ["@8crafter/leveldb-zlib"] */, disablePreGypCopy: false },
     makers: [
